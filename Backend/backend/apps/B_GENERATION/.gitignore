@@ -1,0 +1,4 @@
+# Cle API locale du System B : ne jamais commiter
+.env.b
+__pycache__/
+*.pyc
