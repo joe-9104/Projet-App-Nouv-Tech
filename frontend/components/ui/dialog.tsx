@@ -15,12 +15,15 @@ export function DialogContent({
   title,
   description,
   hideClose,
+  hideHeader,
   side,
   ...props
 }: ComponentProps<typeof D.Content> & {
   title: string;
   description?: string;
   hideClose?: boolean;
+  /** Visually hide Title & Description while keeping them accessible to screen readers. */
+  hideHeader?: boolean;
   /** "left" renders as a mobile navigation sheet. */
   side?: "left";
 }) {
@@ -37,8 +40,10 @@ export function DialogContent({
         )}
         {...props}
       >
-        <D.Title className={side === "left" ? "sr-only" : "text-base font-semibold leading-6"}>{title}</D.Title>
-        <D.Description className={description ? (side === "left" ? "sr-only" : "mt-1 text-[13px] leading-5 text-fg-2") : "sr-only"}>
+        <D.Title className={side === "left" || hideHeader ? "sr-only" : "text-base font-semibold leading-6"}>{title}</D.Title>
+        <D.Description
+          className={description && side !== "left" && !hideHeader ? "mt-1 text-[13px] leading-5 text-fg-2" : "sr-only"}
+        >
           {description ?? title}
         </D.Description>
         {children}

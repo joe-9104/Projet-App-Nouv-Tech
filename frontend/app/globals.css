@@ -143,6 +143,14 @@
     background: var(--color-gold);
     color: var(--color-ink);
   }
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-box-shadow: 0 0 0 1000px var(--color-surface) inset;
+    -webkit-text-fill-color: var(--color-fg);
+    caret-color: var(--color-fg);
+    transition: background-color 9999s ease-out 0s;
+  }
   :focus-visible {
     outline: 2px solid var(--color-gold);
     outline-offset: 2px;

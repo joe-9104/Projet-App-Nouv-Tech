@@ -1,59 +1,103 @@
+"use client";
+
 import type { ReactNode } from "react";
 import Link from "next/link";
+import { motion } from "motion/react";
 import { Wordmark } from "@/components/brand";
+import { AuthKnowledgeVisual } from "./auth-visual";
 
-/** Abstract academic motif: concentric arcs + citation ticks + the golden signal dot. */
-function AcademicMotif() {
-  return (
-    <svg viewBox="0 0 520 520" className="absolute -bottom-24 -right-24 w-[620px] max-w-none text-white" fill="none" aria-hidden>
-      <g stroke="currentColor" strokeOpacity="0.09">
-        {[60, 110, 160, 210, 260].map((r) => (
-          <circle key={r} cx="260" cy="260" r={r} />
-        ))}
-        <path d="M260 0v520M0 260h520" strokeOpacity="0.06" />
-      </g>
-      <g stroke="#F5B91B" strokeOpacity="0.55" strokeWidth="1.5">
-        <path d="M260 50a210 210 0 0 1 181 105" />
-        <path d="M260 100a160 160 0 0 1 125 60" strokeOpacity="0.3" />
-      </g>
-      <circle cx="441" cy="155" r="6" fill="#F5B91B" />
-      <circle cx="441" cy="155" r="14" stroke="#F5B91B" strokeOpacity="0.35" />
-    </svg>
-  );
-}
+const EASE = [0.25, 1, 0.5, 1] as const;
 
-export function AuthShell({ children, title, subtitle, footer }: { children: ReactNode; title: string; subtitle?: ReactNode; footer?: ReactNode }) {
+export function AuthShell({
+  children,
+  title,
+  subtitle,
+  footer,
+  visualVariant = "login",
+}: {
+  children: ReactNode;
+  title: string;
+  subtitle?: ReactNode;
+  footer?: ReactNode;
+  visualVariant?: "login" | "register";
+}) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <aside className="relative hidden overflow-hidden bg-ink text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
-        <div className="hairline-grid absolute inset-0 opacity-[0.35] [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_70%)] [background-image:linear-gradient(to_right,rgb(255_255_255/0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.05)_1px,transparent_1px)]" />
-        <AcademicMotif />
-        <Link href="/" className="relative w-fit rounded-md" aria-label="Athenia home">
-          <Wordmark tone="light" size="lg" />
-        </Link>
-        <div className="relative max-w-md">
-          <p className="mb-5 font-mono text-xs uppercase tracking-[0.2em] text-gold">Source: your course · Page 12</p>
-          <blockquote className="text-[34px] font-semibold leading-[1.15] tracking-[-0.03em]">
+    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1.02fr)_minmax(0,1fr)]">
+      {/* Left Brand Panel */}
+      <aside className="relative hidden overflow-hidden bg-ink text-white lg:flex lg:flex-col lg:justify-between lg:p-12 xl:p-16">
+        <div className="hairline-grid absolute inset-0 opacity-[0.28] [mask-image:radial-gradient(ellipse_at_top_left,black,transparent_72%)] [background-image:linear-gradient(to_right,rgb(255_255_255/0.05)_1px,transparent_1px),linear-gradient(to_bottom,rgb(255_255_255/0.05)_1px,transparent_1px)]" />
+
+        <motion.div
+          initial={{ opacity: 0, y: 4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: EASE }}
+          className="relative"
+        >
+          <Link href="/" className="inline-flex w-fit rounded-md" aria-label="Athenia home">
+            <Wordmark tone="light" size="lg" />
+          </Link>
+        </motion.div>
+
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, delay: 0.06, ease: EASE }}
+          className="relative mx-auto flex w-full max-w-[560px] flex-col items-start text-left"
+        >
+          <AuthKnowledgeVisual variant={visualVariant} />
+
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/[0.08] px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-gold">
+            <span className="size-1.5 rounded-full bg-gold" aria-hidden="true" />
+            Source: your course · Page 12
+          </div>
+
+          <blockquote className="text-balance text-[34px] font-semibold leading-[1.15] tracking-[-0.03em] text-white xl:text-[40px]">
             Every answer, traced back to <span className="text-gold">the page</span> it came from.
           </blockquote>
-          <p className="mt-5 max-w-sm text-[15px] leading-6 text-white/60">
-            Athenia turns your lecture PDFs into a study workspace that cites its sources and learns where you need to focus next.
+
+          <p className="mt-5 max-w-[460px] text-[16px] leading-[1.65] text-white/70 xl:text-[17px]">
+            Athenia turns your lecture PDFs into a calm academic workspace that cites its sources and learns where you need to focus next.
           </p>
-        </div>
+        </motion.div>
+
         <p className="relative text-xs text-white/40">© {new Date().getFullYear()} Athenia</p>
       </aside>
 
-      <main className="flex flex-col bg-canvas px-5 py-8 sm:px-10">
-        <div className="mb-8 lg:hidden">
+      {/* Right Form Panel */}
+      <main className="flex min-h-dvh flex-col overflow-y-auto bg-canvas px-5 py-8 sm:px-10 lg:py-12">
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.24, ease: EASE }}
+          className="mb-8 lg:hidden"
+        >
           <Link href="/" aria-label="Athenia home">
             <Wordmark />
           </Link>
-        </div>
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-4">
-          <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.03em]">{title}</h1>
-          {subtitle && <p className="mt-2 text-sm leading-6 text-fg-2">{subtitle}</p>}
-          <div className="mt-8">{children}</div>
-          {footer && <div className="mt-8 text-center text-[13px] text-fg-2">{footer}</div>}
+        </motion.div>
+
+        <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-2">
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, delay: 0.04, ease: EASE }}
+          >
+            <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.03em] text-fg">{title}</h1>
+            {subtitle && <p className="mt-2 text-sm leading-6 text-fg-2">{subtitle}</p>}
+          </motion.div>
+
+          <div className="mt-7">{children}</div>
+
+          {footer && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.26, delay: 0.22, ease: EASE }}
+              className="mt-8 text-center text-[13px] text-fg-2"
+            >
+              {footer}
+            </motion.div>
+          )}
         </div>
       </main>
     </div>

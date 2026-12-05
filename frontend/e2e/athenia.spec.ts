@@ -79,8 +79,9 @@ test.describe("Athenia Public & Auth Flows", () => {
     await expect(page.getByRole("alert").filter({ hasText: /Invalid credentials/i })).toBeVisible();
 
     await page.goto("/register");
-    await page.getByRole("button", { name: /Start learning/i }).click();
-    await expect(page.getByText(/Enter your full name/i)).toBeVisible();
+    await page.getByRole("button", { name: /^Create account$/i }).click();
+    await expect(page.getByText(/Enter your first name/i)).toBeVisible();
+    await expect(page.getByText(/Enter your last name/i)).toBeVisible();
 
     await page.goto("/forgot-password");
     await page.getByLabel(/Account email/i).fill("clara@university.edu");
@@ -89,6 +90,47 @@ test.describe("Athenia Public & Auth Flows", () => {
 
     await page.goto("/reset-password");
     await expect(page.getByText(/Missing or invalid recovery token/i)).toBeVisible();
+  });
+
+  test("Auth inputs, password visibility toggle, loading state, reduced motion, and mobile layout behave cleanly", async ({ page }) => {
+    await page.route("**/api/auth/csrf/", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ csrfToken: "test-csrf" }) });
+    });
+    await page.route("**/api/auth/login/", async (route) => {
+      await new Promise((r) => setTimeout(r, 350));
+      await route.fulfill({ status: 401, contentType: "application/json", body: JSON.stringify({ error: "Invalid credentials." }) });
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/login");
+
+    const pwInput = page.getByLabel(/^Password$/i);
+    await pwInput.fill("SecretPass123!");
+    await expect(pwInput).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: /Show password/i }).click();
+    await expect(pwInput).toHaveAttribute("type", "text");
+    await page.getByRole("button", { name: /Hide password/i }).click();
+    await expect(pwInput).toHaveAttribute("type", "password");
+
+    await page.getByLabel(/Email address/i).fill("clara@university.edu");
+    await page.getByRole("button", { name: /^Sign in$/i }).click();
+    await expect(page.getByRole("button", { name: /Signing in\.\.\./i })).toBeDisabled();
+    await expect(page.getByRole("alert").filter({ hasText: /Invalid credentials/i })).toBeVisible();
+
+    // Reduced motion check
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/register");
+    await expect(page.getByRole("heading", { name: /Create your Athenia account/i })).toBeVisible();
+
+    // Mobile zero horizontal overflow on /login and /register
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const route of ["/login", "/register"]) {
+      await page.goto(route);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, `Expected zero horizontal overflow on ${route}`).toBe(false);
+    }
   });
 });
 

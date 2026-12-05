@@ -8,7 +8,8 @@ export type LoginValues = z.infer<typeof loginSchema>;
 
 export const registerSchema = z
   .object({
-    fullName: z.string().trim().min(2, "Enter your full name").max(150, "That name is too long"),
+    firstName: z.string().trim().min(1, "Enter your first name").max(150, "First name is too long"),
+    lastName: z.string().trim().min(1, "Enter your last name").max(150, "Last name is too long"),
     email: z.string().trim().min(1, "Enter your email").email("Enter a valid email address"),
     birthDate: z
       .string()

@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Mail } from "lucide-react";
+import { motion } from "motion/react";
 import { toast } from "sonner";
 import { AuthShell } from "@/features/auth/auth-shell";
 import { RedirectIfAuthenticated } from "@/features/auth/guards";
@@ -18,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
 import { ApiError } from "@/lib/api/errors";
 import { safeRedirect } from "@/lib/utils";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 function LoginForm() {
   const router = useRouter();
@@ -58,7 +61,10 @@ function LoginForm() {
         footer={
           <>
             New to Athenia?{" "}
-            <Link href={`/register${nextUrl !== "/dashboard" ? `?next=${encodeURIComponent(nextUrl)}` : ""}`} className="font-medium text-fg underline decoration-gold underline-offset-4 hover:text-gold-ink">
+            <Link
+              href={`/register${nextUrl !== "/dashboard" ? `?next=${encodeURIComponent(nextUrl)}` : ""}`}
+              className="font-medium text-fg underline decoration-gold/80 underline-offset-4 transition-colors hover:decoration-gold hover:text-gold-ink"
+            >
               Create your account
             </Link>
           </>
@@ -72,53 +78,92 @@ function LoginForm() {
           )}
           {serverError && <Alert tone="error">{serverError}</Alert>}
 
-          <GoogleSignInButton
-            onSuccess={() => {
-              toast.success("Signed in with Google");
-              router.replace(nextUrl);
-            }}
-            onError={(msg) => setServerError(msg)}
-          />
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.24, delay: 0.08, ease: EASE }}
+          >
+            <GoogleSignInButton
+              disabled={isSubmitting}
+              onSuccess={() => {
+                toast.success("Signed in with Google");
+                router.replace(nextUrl);
+              }}
+              onError={(msg) => setServerError(msg)}
+            />
+          </motion.div>
 
           <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-            <Field label="Email address" htmlFor="login-email" error={errors.email?.message}>
-              <Input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                placeholder="clara.moreau@university.edu"
-                leading={<Mail />}
-                aria-invalid={Boolean(errors.email)}
-                {...register("email")}
-              />
-            </Field>
-
-            <Field
-              label="Password"
-              htmlFor="login-password"
-              error={errors.password?.message}
-              action={
-                <Link href="/forgot-password" className="text-xs font-medium text-fg-2 transition-colors hover:text-fg">
-                  Forgot password?
-                </Link>
-              }
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: 0.13, ease: EASE }}
             >
-              <PasswordInput
-                id="login-password"
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                aria-invalid={Boolean(errors.password)}
-                {...register("password")}
-              />
-            </Field>
+              <Field label="Email address" htmlFor="login-email" error={errors.email?.message}>
+                <Input
+                  id="login-email"
+                  type="email"
+                  autoComplete="email"
+                  placeholder="clara.moreau@university.edu"
+                  leading={<Mail />}
+                  className="h-11"
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "login-email-error" : undefined}
+                  {...register("email")}
+                />
+              </Field>
+            </motion.div>
 
-            <p className="text-xs leading-5 text-fg-3">
-              Protected by an HTTP-only Django session cookie and CSRF verification.
-            </p>
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: 0.17, ease: EASE }}
+            >
+              <Field
+                label="Password"
+                htmlFor="login-password"
+                error={errors.password?.message}
+                action={
+                  <Link
+                    href="/forgot-password"
+                    className="text-xs font-medium text-fg-2 underline-offset-4 transition-colors hover:text-fg hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
+                }
+              >
+                <PasswordInput
+                  id="login-password"
+                  autoComplete="current-password"
+                  placeholder="Enter your password"
+                  className="h-11"
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "login-password-error" : undefined}
+                  {...register("password")}
+                />
+              </Field>
+            </motion.div>
 
-            <Button type="submit" variant="gold" size="lg" loading={isSubmitting} className="w-full font-semibold">
-              Sign in
-            </Button>
+            <motion.div
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, delay: 0.21, ease: EASE }}
+              className="space-y-3 pt-1"
+            >
+              <Button
+                type="submit"
+                variant="gold"
+                size="lg"
+                loading={isSubmitting}
+                className="w-full rounded-lg font-semibold tracking-[-0.005em] transition-[background-color,box-shadow,transform] duration-200 hover:-translate-y-[0.5px] hover:bg-[#f9c331] hover:shadow-[0_6px_18px_-6px_rgb(245_185_27/0.55),0_0_0_3px_rgb(245_185_27/0.16)] active:translate-y-0"
+              >
+                {isSubmitting ? "Signing in..." : "Sign in"}
+              </Button>
+
+              <p className="text-center text-[11.5px] leading-5 text-fg-3">
+                Protected by an HTTP-only Django session cookie and CSRF verification.
+              </p>
+            </motion.div>
           </form>
         </div>
       </AuthShell>
