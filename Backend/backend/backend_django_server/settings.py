@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     'django.contrib.staticfiles',
     'rest_framework',
     'apps.A_RAG.documents',
+    'apps.C_LEARNER.learner',
     'apps.authentication',
 ]
 
