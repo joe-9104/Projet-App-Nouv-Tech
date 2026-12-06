@@ -19,15 +19,19 @@ class DocumentNormalizer:
         """
         # Metadata extraction
         metadata = middle_data.get('metadata', {})
+        document_metadata = metadata.get('document', {}) if isinstance(metadata, dict) else {}
+        authors = document_metadata.get('authors', []) if isinstance(document_metadata, dict) else []
+        languages = document_metadata.get('languages', []) if isinstance(document_metadata, dict) else []
+        producer = metadata.get('producer') if isinstance(metadata, dict) else None
 
         normalized = {
             "schema_version": self.SCHEMA_VERSION,
             "metadata": {
-                "title": metadata.get('title'),
-                "author": metadata.get('author'),
-                "language": metadata.get('language'),
-                "page_count": metadata.get('page_count'),
-                "producer": metadata.get('producer'),
+                "title": metadata.get('title') if isinstance(metadata, dict) else None,
+                "author": authors[0] if authors else (metadata.get('author') if isinstance(metadata, dict) else None),
+                "language": languages[0] if languages else (metadata.get('language') if isinstance(metadata, dict) else None),
+                "page_count": document_metadata.get('page_count') if isinstance(document_metadata, dict) else metadata.get('page_count'),
+                "producer": producer,
             },
             "pages": []
         }
@@ -45,22 +49,24 @@ class DocumentNormalizer:
 
             blocks = page.get('blocks', [])
             for block in blocks:
-                normalized_block = self._normalize_block(block)
+                normalized_block = self._normalize_block(block, page_idx)
                 normalized_page["blocks"].append(normalized_block)
 
             normalized["pages"].append(normalized_page)
 
         return normalized
 
-    def _normalize_block(self, block: Dict[str, Any]) -> Dict[str, Any]:
+    def _normalize_block(self, block: Dict[str, Any], page_idx: int) -> Dict[str, Any]:
         """
         Normalizes a single block.
         """
         block_type = block.get('type', 'unknown')
 
         # Preserve basic structure
+        source_index = block.get('index')
         normalized_block = {
-            "source_index": block.get('index'),
+            "block_id": f"blk_{page_idx}_{source_index}" if source_index is not None else None,
+            "source_index": source_index,
             "type": block_type,
             "bbox": block.get('bbox'), # Source coordinates
             "level": block.get('level'),
