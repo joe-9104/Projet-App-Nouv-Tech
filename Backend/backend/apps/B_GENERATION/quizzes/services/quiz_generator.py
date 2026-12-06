@@ -1,4 +1,5 @@
 """GEN-03 : generer un QCM, general (1re fois) ou cible sur les faiblesses (selon le profil)."""
+import logging
 import random
 from dataclasses import asdict
 
@@ -9,7 +10,7 @@ from apps.B_GENERATION.generation.learner_contracts import LearnerProfile, cours
 from apps.B_GENERATION.generation.models import GenerationContext, GenerationRequest
 from apps.B_GENERATION.generation.services.context_builder import build_generation_context
 from apps.B_GENERATION.generation.services.llm_client import get_llm_client
-from apps.B_GENERATION.generation.services.profile import get_profile_provider
+from apps.B_GENERATION.generation.services.profile import get_profile_provider, get_profile_sink
 from apps.B_GENERATION.generation.services.prompts import (
     LEVEL_TO_DIFFICULTY,
     QUIZ_PROMPT_VERSION,
@@ -25,6 +26,20 @@ DIFFICULTIES = ('easy', 'medium', 'hard')
 QUESTION_TYPES = ('single', 'multiple')
 MODES = ('auto', 'general')
 MAX_QUESTIONS = 20
+
+logger = logging.getLogger(__name__)
+
+
+def _associate_learner_concepts(question):
+    """Associe la question au catalogue de concepts du System C1 via l'interface CLearnerSink."""
+    sink = get_profile_sink()
+    mapper = getattr(sink, 'map_question_concepts', None)
+    if mapper is None:
+        return
+    try:
+        mapper(question)
+    except Exception:
+        logger.exception('Impossible d\'associer les concepts pour la question %s', question.pk)
 
 
 def normalize_params(raw):
@@ -116,6 +131,7 @@ def generate_quiz(request: GenerationRequest, llm=None, profile_provider=None, r
                     for i, c in enumerate(choices, start=1)
                 )
                 question.sources.set([by_rank[n] for n in sorted(set(q['used_sources']))])
+                _associate_learner_concepts(question)
 
     return run_generation_attempts(
         request,

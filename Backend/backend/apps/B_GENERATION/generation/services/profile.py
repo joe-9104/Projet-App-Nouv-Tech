@@ -18,18 +18,20 @@ class NullProfileSink:
     def record_activity(self, payload):
         logger.info('Profil: activite %s (%s reponses) prete pour le System C', payload.get('activity_id'), len(payload.get('answers', [])))
 
+    def map_question_concepts(self, question):
+        logger.info('Profil: question %s prete pour l\'association de concepts (System C)', getattr(question, 'pk', None))
+
 
 class CLearnerSink:
-    """Envoie l'activite au System C (C1, LEARN-02) des que son point d'entree existe.
+    """Envoie l'activite et le mapping de concepts au System C des que ses points d'entree existent.
 
-    Convention : apps/C_LEARNER/learner/services/observations.py doit definir
-        record_activity(payload: dict) -> None      # payload = contrat officiel B -> C (page 19)
-    Tant que cette fonction n'existe pas (ou que l'app C est absente), l'activite est seulement journalisee :
-    B garde de toute facon le detail dans ses propres tables (quizzes.AnswerResult).
-    Une erreur levee par C est journalisee par la correction et ne bloque jamais l'etudiant.
+    Convention :
+    - apps/C_LEARNER/learner/services/observations.py : record_activity(payload: dict) -> None
+    - apps/C_LEARNER/learner/services/concepts.py     : associate_question_concepts(question)
     """
 
     MODULE = 'apps.C_LEARNER.learner.services.observations'
+    CONCEPTS_MODULE = 'apps.C_LEARNER.learner.services.concepts'
 
     def record_activity(self, payload):
         try:
@@ -42,6 +44,18 @@ class CLearnerSink:
             logger.info('System C : record_activity pas encore implemente (activite %s non transmise)', payload.get('activity_id'))
             return
         handler(payload)
+
+    def map_question_concepts(self, question):
+        try:
+            module = import_module(self.CONCEPTS_MODULE)
+        except ImportError:
+            logger.info('System C absent : concepts de la question %s non associes', getattr(question, 'pk', None))
+            return
+        handler = getattr(module, 'associate_question_concepts', None)
+        if handler is None:
+            logger.info('System C : associate_question_concepts pas encore implemente')
+            return
+        return handler(question)
 
 
 def _path(name, default):
