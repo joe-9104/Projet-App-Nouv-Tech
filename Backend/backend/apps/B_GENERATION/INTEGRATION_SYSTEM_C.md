@@ -91,3 +91,45 @@ Chaque reponse est aussi conservee dans `quizzes.AnswerResult` (`is_correct`, `c
 ## Voir ce que B voit
 
 `GET /api/quizzes/profile/?course_key=<document_id>` renvoie le profil utilise (celui de C une fois branche).
+
+
+## Etat actuel du System C (squelette `apps/C_LEARNER/learner`)
+
+Le squelette de C separe deux roles : **C1** (donnees : `services/observations.py`, LEARN-02) et **C2** (calculs :
+`services/mastery.py`, LEARN-03 ; profil et recommandations dans `views.py`/`urls.py`, LEARN-04 et REC-02).
+B est deja pret pour les deux.
+
+### Ce que C1 doit ecrire (B -> C)
+
+Dans `apps/C_LEARNER/learner/services/observations.py` :
+
+```python
+def record_activity(payload: dict) -> None:
+    """Recoit le contrat officiel B -> C (page 19), le valide et enregistre les observations."""
+```
+
+B l'appelle automatiquement (`CLearnerSink`, le recepteur par defaut) apres chaque correction : rien a configurer.
+Tant que la fonction n'existe pas, B journalise seulement, et garde le detail dans `quizzes.AnswerResult`.
+
+Correspondance avec `contracts.Observation` de C :
+
+| `Observation` (C) | fourni par B (`payload["answers"][i]`) |
+|---|---|
+| `concept_code` | a deduire par C1 de `concept_id` (identifiant stable, ex. `parcours-en-largeur`) et `concept_label` |
+| `is_correct` | `is_correct` |
+| `is_valid` | a decider par C1 (ex. `False` si le concept n'est pas reconnu) |
+| `mapping_confidence` | a decider par C1 : B ne fournit qu'un concept **candidat** (ticket GEN-03), c'est a C1 de le rattacher a un `Concept` avec un niveau de confiance |
+
+Idempotence : `activity_id` (id du quiz) + `attempt_id` identifient une tentative ; une meme tentative ne doit pas etre comptee deux fois.
+
+### Ce que C2 doit fournir (C -> B)
+
+Un fournisseur de profil, a brancher par `GENERATION_PROFILE_PROVIDER=chemin.vers.MonProfileProvider`
+(methode `get_profile(owner, course_key) -> LearnerProfile`, voir plus haut). Points d'attention :
+
+- une notion sans observation valide a `mastery = None` chez C : elle doit etre **absente** de `weak_concepts`
+  (B ne traite pas « inconnu » comme « faible », il couvre simplement tout le cours) ;
+- `is_first_time = True` s'il n'y a aucune observation valide sur ce cours (cold start) ;
+- `known_concepts` : les etiquettes que B reutilisera pour garder des concepts coherents d'un QCM a l'autre.
+
+Les routes de C (`/api/learning/`) sont independantes de celles de B (`/api/quizzes/`, `/api/generation/`).

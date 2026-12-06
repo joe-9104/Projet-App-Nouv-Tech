@@ -199,3 +199,36 @@ class VerifySystemBCommandTests(TestCase):
         with mock.patch('apps.B_GENERATION.quizzes.views.generate_quiz', side_effect=lambda r, *a, **k: r):
             with self.assertRaises(CommandError):
                 self.run_command(fake=True)
+
+
+class CLearnerSinkTests(TestCase):
+    PAYLOAD = {'activity_id': 'quiz-1', 'answers': []}
+    PATH = 'apps.B_GENERATION.generation.services.profile.import_module'
+
+    def sink(self):
+        from .services.profile import CLearnerSink
+        return CLearnerSink()
+
+    def test_is_the_default_sink(self):
+        from .services.profile import CLearnerSink, get_profile_sink
+        with mock.patch.dict('os.environ', {}, clear=True):
+            self.assertIsInstance(get_profile_sink(), CLearnerSink)
+
+    def test_delegates_to_system_c_when_record_activity_exists(self):
+        received = []
+        fake = mock.Mock(record_activity=received.append)
+        with mock.patch(self.PATH, return_value=fake):
+            self.sink().record_activity(self.PAYLOAD)
+        self.assertEqual(received, [self.PAYLOAD])
+
+    def test_only_logs_when_system_c_is_absent_or_not_ready(self):
+        with mock.patch(self.PATH, side_effect=ImportError):
+            self.sink().record_activity(self.PAYLOAD)  # ne leve pas
+        with mock.patch(self.PATH, return_value=object()):
+            self.sink().record_activity(self.PAYLOAD)  # record_activity absente : ne leve pas
+
+    def test_error_in_system_c_is_not_swallowed_here_but_never_blocks_grading(self):
+        fake = mock.Mock(record_activity=mock.Mock(side_effect=RuntimeError('C en panne')))
+        with mock.patch(self.PATH, return_value=fake):
+            with self.assertRaises(RuntimeError):
+                self.sink().record_activity(self.PAYLOAD)  # la correction (grading.py) l'attrape et journalise
