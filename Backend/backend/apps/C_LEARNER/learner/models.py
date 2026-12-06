@@ -1,6 +1,7 @@
 # Propriétaire : C1 (LEARN-01, LEARN-02).
 # À définir ici : Concept, association question-concept, LearningObservation.
 # Seul C1 crée les migrations de cette app.
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -152,3 +153,53 @@ class ConceptProposal(models.Model):
 
     def __str__(self):
         return f'Proposal {self.candidate_label!r} ({self.reason_type}, {self.status})'
+
+
+class LearningObservation(models.Model):
+    """Observation d'apprentissage enregistrée pour un étudiant, une question et un concept."""
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='learning_observations',
+    )
+    question = models.ForeignKey(
+        'quizzes.Question',
+        on_delete=models.CASCADE,
+        related_name='learning_observations',
+    )
+    concept = models.ForeignKey(
+        Concept,
+        on_delete=models.CASCADE,
+        related_name='learning_observations',
+    )
+    activity_id = models.UUIDField(db_index=True)
+    attempt_id = models.UUIDField(db_index=True)
+    document_id = models.CharField(max_length=255, blank=True, default='', db_index=True)
+    is_correct = models.BooleanField()
+    points_obtained = models.DecimalField(max_digits=6, decimal_places=2, default=0)
+    points_max = models.DecimalField(max_digits=6, decimal_places=2, default=1)
+    is_valid = models.BooleanField(default=True, db_index=True)
+    mapping_confidence = models.CharField(
+        max_length=10,
+        choices=QuestionConcept.MappingConfidence.choices,
+        default=QuestionConcept.MappingConfidence.LOW,
+    )
+    completed_at = models.DateTimeField(db_index=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['completed_at', 'id']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['student', 'activity_id', 'attempt_id', 'question', 'concept'],
+                name='uniq_learning_observation',
+            )
+        ]
+
+    def __str__(self):
+        return (
+            f'Obs(student={self.student_id}, concept={self.concept.code}, '
+            f'correct={self.is_correct}, valid={self.is_valid}, conf={self.mapping_confidence})'
+        )
+
