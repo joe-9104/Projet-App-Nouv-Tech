@@ -21,5 +21,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('api/auth/', include('apps.authentication.urls')),
     path('api/documents/', include('apps.A_RAG.documents.urls')),
+    path('api/generation/', include('apps.B_GENERATION.generation.urls')),
+    path('api/quizzes/', include('apps.B_GENERATION.quizzes.urls')),
     path('api/learning/', include('apps.C_LEARNER.learner.urls')),
 ]
