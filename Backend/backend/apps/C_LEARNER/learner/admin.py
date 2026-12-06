@@ -1,7 +1,7 @@
 """Administration Django du catalogue des concepts (C1 - LEARN-01)."""
 from django.contrib import admin, messages
 
-from .models import Concept, ConceptProposal, QuestionConcept
+from .models import Concept, ConceptProposal, LearningObservation, QuestionConcept
 from .services.concepts import approve_proposal_create_concept, approve_proposal_with_existing_concept, reject_proposal
 
 
@@ -72,3 +72,21 @@ class ConceptProposalAdmin(admin.ModelAdmin):
             reject_proposal(proposal)
             count += 1
         self.message_user(request, f'{count} proposition(s) rejetée(s).', level=messages.INFO)
+
+
+@admin.register(LearningObservation)
+class LearningObservationAdmin(admin.ModelAdmin):
+    list_display = (
+        'student',
+        'concept',
+        'question',
+        'is_correct',
+        'is_valid',
+        'mapping_confidence',
+        'attempt_id',
+        'completed_at',
+    )
+    list_filter = ('is_correct', 'is_valid', 'mapping_confidence')
+    search_fields = ('student__username', 'concept__code', 'concept__nom', 'document_id')
+    ordering = ('-completed_at', '-id')
+
