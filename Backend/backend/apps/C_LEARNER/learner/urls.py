@@ -1,5 +1,9 @@
 from django.urls import path
 
-# Routes du système C (modèle apprenant et recommandations).
-# Propriétaire : C2 (LEARN-04, REC-02). Aucune route pour l'instant.
-urlpatterns = []
+from .views import LearningProfileView, RecommendationsView
+
+# Routes du système C (préfixe : /api/learning/). Propriétaire : C2.
+urlpatterns = [
+    path('profile/', LearningProfileView.as_view(), name='learning-profile'),
+    path('recommendations/', RecommendationsView.as_view(), name='learning-recommendations'),
+]
