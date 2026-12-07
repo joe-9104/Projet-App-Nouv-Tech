@@ -6,6 +6,7 @@ from apps.C_LEARNER.learner.services.mastery import (
     confidence_level,
     estimate_all,
     estimate_mastery,
+    observation_weight,
 )
 
 
@@ -53,10 +54,41 @@ class EstimateMasteryTest(SimpleTestCase):
         self.assertIsNone(e.mastery)
         self.assertEqual(e.confidence, "none")
 
-    def test_uncertain_mapping_is_excluded(self):
-        e = estimate_mastery("C01", [obs(mapping="low"), obs(mapping="medium")])
+    def test_low_mapping_is_excluded(self):
+        e = estimate_mastery("C01", [obs(mapping="low"), obs(mapping="unknown")])
         self.assertIsNone(e.mastery)
         self.assertEqual(e.observations, 0)
+
+    def test_high_counts_with_full_weight(self):
+        self.assertEqual(observation_weight(obs(mapping="high")), 1.0)
+
+    def test_medium_counts_with_reduced_weight(self):
+        self.assertEqual(observation_weight(obs(mapping="medium")), 0.5)
+        e = estimate_mastery("C01", [obs(mapping="medium")])
+        self.assertEqual(e.mastery, 1.0)
+        self.assertEqual(e.observations, 1)  # jamais ignorée silencieusement
+        self.assertEqual(e.confidence, "low")
+
+    def test_medium_influences_less_than_high(self):
+        # 1 bonne réponse high (poids 1) + 1 mauvaise medium (poids 0.5) -> 1 / 1.5
+        e = estimate_mastery("C01", [obs(correct=True, mapping="high"),
+                                     obs(correct=False, mapping="medium")])
+        self.assertAlmostEqual(e.mastery, 1 / 1.5)
+        self.assertEqual(e.observations, 2)
+
+    def test_valid_observation_is_never_silently_ignored(self):
+        for mapping in ("high", "medium"):
+            e = estimate_mastery("C01", [obs(mapping=mapping)])
+            self.assertEqual(e.observations, 1, mapping)
+
+    def test_invalid_medium_is_excluded(self):
+        e = estimate_mastery("C01", [obs(mapping="medium", valid=False)])
+        self.assertIsNone(e.mastery)
+
+    def test_confidence_uses_cumulated_weight(self):
+        # 6 observations medium = poids 3 -> "medium" ; 12 -> poids 6 -> "high"
+        self.assertEqual(estimate_mastery("C01", [obs(mapping="medium")] * 6).confidence, "medium")
+        self.assertEqual(estimate_mastery("C01", [obs(mapping="medium")] * 12).confidence, "high")
 
     def test_invalid_observations_do_not_change_the_result(self):
         base = many(2, 1)
