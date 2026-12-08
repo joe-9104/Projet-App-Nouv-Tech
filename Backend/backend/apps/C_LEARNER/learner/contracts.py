@@ -2,6 +2,15 @@
 
 Ne modifier qu'après accord des deux développeurs.
 Pas de dépendance à Django ni à l'ORM : ces classes sont de simples données.
+
+Règles de validation et de prise en compte des observations :
+- Chaque observation a une confiance de rattachement : high, medium ou low.
+- C1 détermine la validité (is_valid) selon la fiabilité et la qualité de l'association.
+- C2 prend en compte toute observation valide et ajuste son influence :
+  high = poids 1.0, medium = poids 0.5, low = poids 0 (exclue du calcul).
+  Poids initiaux, à valider par l'équipe.
+- Règle de cohérence : une observation déclarée valide par C1 n'est jamais
+  ignorée silencieusement par C2 (sauf confiance low).
 """
 from dataclasses import dataclass
 from typing import Optional
