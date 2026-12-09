@@ -23,6 +23,8 @@ import {
   type WorkspacePassage,
 } from "@/features/ai/workspace-types";
 import { cn } from "@/lib/utils";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
 
 interface TutorMessageCardProps {
   message: WorkspaceMessage;
@@ -37,87 +39,39 @@ interface TutorMessageCardProps {
   onSaveSummary?: (message: WorkspaceMessage) => void;
 }
 
-/** Lightweight inline formatter for **bold**, *italic*, and `code/math` spans. */
-function renderInline(line: string): ReactNode[] {
-  const parts: ReactNode[] = [];
-  const regex = /(\*\*[^*]+\*\*|`[^`]+`|\*[^*]+\*)/g;
-  let lastIndex = 0;
-  let match: RegExpExecArray | null;
-  let key = 0;
-
-  while ((match = regex.exec(line)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(line.slice(lastIndex, match.index));
-    }
-    const token = match[0];
-    if (token.startsWith("**") && token.endsWith("**")) {
-      parts.push(
-        <strong key={key++} className="font-semibold text-fg">
-          {token.slice(2, -2)}
-        </strong>,
-      );
-    } else if (token.startsWith("`") && token.endsWith("`")) {
-      parts.push(
-        <code
-          key={key++}
-          className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-fg"
-        >
-          {token.slice(1, -1)}
-        </code>,
-      );
-    } else if (token.startsWith("*") && token.endsWith("*")) {
-      parts.push(
-        <em key={key++} className="italic text-fg">
-          {token.slice(1, -1)}
-        </em>,
-      );
-    }
-    lastIndex = regex.lastIndex;
-  }
-
-  if (lastIndex < line.length) {
-    parts.push(line.slice(lastIndex));
-  }
-  return parts;
-}
-
 function FormattedContent({ content }: { content: string }) {
-  const blocks = content.split(/\n\n+/).filter((b) => b.trim().length > 0);
   return (
     <div className="space-y-2 text-[13.5px] leading-[21px] text-fg/90">
-      {blocks.map((block, idx) => {
-        const trimmed = block.trim();
-        if (trimmed.startsWith("• ") || trimmed.startsWith("- ")) {
-          const items = trimmed.split(/\n/).filter((l) => l.trim().length > 0);
-          return (
-            <ul key={idx} className="space-y-1.5 pl-1">
-              {items.map((item, i) => (
-                <li key={i} className="flex items-start gap-2">
-                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-champagne" aria-hidden />
-                  <span className="min-w-0 flex-1">
-                    {renderInline(item.replace(/^[•-]\s*/, ""))}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          );
-        }
-        if (trimmed.startsWith("`") && trimmed.endsWith("`") && trimmed.indexOf("`", 1) === trimmed.length - 1) {
-          return (
-            <div
-              key={idx}
-              className="overflow-x-auto rounded-lg border border-line bg-canvas px-3 py-2 font-mono text-[12px] leading-5 text-fg"
-            >
-              {trimmed.slice(1, -1)}
-            </div>
-          );
-        }
-        return <p key={idx}>{renderInline(trimmed)}</p>;
-      })}
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h1: ({ children }) => <h3 className="mt-3 text-[14.5px] font-semibold text-fg">{children}</h3>,
+          h2: ({ children }) => <h3 className="mt-3 text-[14.5px] font-semibold text-fg">{children}</h3>,
+          h3: ({ children }) => <h4 className="mt-3 text-[13.5px] font-semibold text-fg">{children}</h4>,
+          p: ({ children }) => <p>{children}</p>,
+          strong: ({ children }) => <strong className="font-semibold text-fg">{children}</strong>,
+          ul: ({ children }) => <ul className="list-disc space-y-1.5 pl-5 marker:text-champagne">{children}</ul>,
+          ol: ({ children }) => <ol className="list-decimal space-y-1.5 pl-5">{children}</ol>,
+          code: ({ className, children }) =>
+            className ? (
+              <code className="font-mono text-[12px]">{children}</code>
+            ) : (
+              <code className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[12px] text-fg">
+                {children}
+              </code>
+            ),
+          pre: ({ children }) => (
+            <pre className="overflow-x-auto rounded-lg border border-line bg-canvas px-3 py-2 leading-5 text-fg">
+              {children}
+            </pre>
+          ),
+        }}
+      >
+        {content}
+      </ReactMarkdown>
     </div>
   );
 }
-
 function PassageExcerpt({
   passage,
   onCiteClick,

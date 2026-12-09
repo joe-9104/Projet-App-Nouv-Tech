@@ -14,7 +14,7 @@ import {
   type WorkspacePassage,
   type WorkspaceVisualAsset,
 } from "./workspace-types";
-
+import { api } from "@/lib/api/client";
 function parseVisualAssets(documentId: string, rawAssets: SearchVisualAsset[] | undefined): WorkspaceVisualAsset[] {
   if (!Array.isArray(rawAssets)) return [];
   const list: WorkspaceVisualAsset[] = [];
@@ -152,7 +152,64 @@ export function useRagTutor({
           typeof input.scopedPage === "number" && input.scopedPage >= 1
             ? { start: input.scopedPage, end: input.scopedPage }
             : undefined;
+        
+        const isFreeQuestion = !input.actionKind || input.actionKind === "ask";
+        if (isFreeQuestion) {
+          try {
+            const gen = await api.post<{
+              status: string;
+              content: {
+                body: string;
+                sources: {
+                  tag: string;
+                  passage_ref: string;
+                  page_start: number | null;
+                  page_end: number | null;
+                  chapter: string | null;
+                }[];
+              } | null;
+            }>("/generation/requests/", {
+              kind: "explanation",
+              query: input.quotedPassage
+                ? `${cleanPrompt}\n\n${input.quotedPassage.text.slice(0, 1200)}`
+                : cleanPrompt,
+              scope: { document_ids: [documentId], ...(pageRange ? { page_range: pageRange } : {}) },
+            });
 
+            if (gen.status === "succeeded" && gen.content?.body) {
+              const seen = new Set<string>();
+              const citations: WorkspaceCitation[] = [];
+              for (const s of gen.content.sources) {
+                const pageStart = Math.max(1, s.page_start ?? 1);
+                const pageEnd = Math.max(pageStart, s.page_end ?? pageStart);
+                const key = `${pageStart}-${pageEnd}-${s.chapter ?? ""}`;
+                if (seen.has(key)) continue;
+                seen.add(key);
+                citations.push({
+                  id: `cite-${s.tag}-${s.passage_ref}`,
+                  label: formatCitationLabel({ page_start: pageStart, page_end: pageEnd, section_title: s.chapter }),
+                  pageStart,
+                  pageEnd,
+                  sectionTitle: s.chapter,
+                  snippet: "",
+                });
+              }
+
+              writeAssistant({
+                id: `ast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                role: "assistant",
+                mode: "rag",
+                createdAt: new Date().toISOString(),
+                content: gen.content.body,
+                citations,
+                scopedPage: input.scopedPage ?? null,
+              });
+              return;
+            }
+          } catch {
+            // le LLM a échoué : on retombe sur la recherche de passages ci-dessous
+          }
+        }
         const response = await documentsApi.search({
           document_id: documentId,
           query: effectiveQuery,
