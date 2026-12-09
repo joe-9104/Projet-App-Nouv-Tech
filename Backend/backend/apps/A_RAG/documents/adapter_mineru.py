@@ -21,9 +21,22 @@ class MinerUAdapter:
         try:
             from mineru.parser import parse
             self.parse = parse
+            self.fitz = None
+            self.engine_name = "MinerU"
+            self.engine_version = "4.0.12"
         except ImportError:
             self.parse = None
-            logger.error("MinerU (mineru.parser) not installed. Extraction will fail.")
+            try:
+                import pymupdf
+                self.fitz = pymupdf
+                self.engine_name = "PyMuPDF"
+                self.engine_version = pymupdf.VersionBind
+                logger.warning("MinerU is not installed; using PyMuPDF text extraction.")
+            except ImportError:
+                self.fitz = None
+                self.engine_name = None
+                self.engine_version = None
+                logger.error("Neither MinerU nor PyMuPDF is installed; extraction will fail.")
 
     def extract(self, document: Document) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]]]:
         """
@@ -31,7 +44,9 @@ class MinerUAdapter:
         Returns a tuple of (middle_data, structured_data).
         """
         if not self.parse:
-            raise ImportError("MinerU is not installed in the current environment.")
+            if self.fitz is None:
+                raise ImportError("Install MinerU or PyMuPDF to extract PDF documents.")
+            return self._extract_with_pymupdf(document)
 
         # 1. Save binary data to a temporary file for MinerU to process
         with tempfile.NamedTemporaryFile(suffix=".pdf", delete=False) as tmp:
@@ -59,3 +74,27 @@ class MinerUAdapter:
             # 4. Cleanup temporary file
             if os.path.exists(tmp_path):
                 os.remove(tmp_path)
+
+    def _extract_with_pymupdf(self, document):
+        """Extract searchable text from each page when MinerU is unavailable."""
+        with self.fitz.open(stream=bytes(document.file_data), filetype="pdf") as pdf:
+            pages = []
+            for page_index, page in enumerate(pdf):
+                text = page.get_text("text", sort=True).strip()
+                blocks = [{"index": 0, "type": "text", "content": text}] if text else []
+                pages.append({
+                    "page_idx": page_index,
+                    "dimensions": [float(page.rect.width), float(page.rect.height)],
+                    "blocks": blocks,
+                })
+            metadata = pdf.metadata or {}
+            middle_data = {
+                "metadata": {
+                    "title": metadata.get("title"),
+                    "author": metadata.get("author"),
+                    "page_count": len(pdf),
+                    "producer": metadata.get("producer"),
+                },
+                "pages": pages,
+            }
+        return middle_data, {"pages": []}

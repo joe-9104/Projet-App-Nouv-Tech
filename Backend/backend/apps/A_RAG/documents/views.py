@@ -1,3 +1,4 @@
+import io
 from django.core.exceptions import ValidationError
 from rest_framework import permissions, status, viewsets
 from rest_framework.pagination import PageNumberPagination
@@ -10,6 +11,7 @@ from .models import Document, DocumentFigure
 from .serializers import DocumentResponseSerializer, DocumentUploadSerializer
 from .models import ExtractedDocument
 from .rag_indexing import DocumentIndexingService, DocumentSearchService, IndexingError, build_visual_assets
+from .services.pipeline import DocumentProcessingService
 from .validators import validate_pdf_file
 
 
@@ -60,6 +62,16 @@ class DocumentUploadView(APIView):
             owner=request.user
         )
 
+        # Keep the document in PROCESSING until extraction and its pgvector
+        # index have both completed. A failure is recorded as ERROR on the
+        # document while preserving the uploaded PDF for diagnosis/retry.
+        try:
+            DocumentProcessingService().process_document(document.id)
+        except Exception:
+            pass
+
+        document.refresh_from_db()
+
         response_serializer = DocumentResponseSerializer(document)
         return Response(response_serializer.data, status=status.HTTP_201_CREATED)
 
@@ -72,7 +84,7 @@ class DocumentFileView(APIView):
         if not document:
             raise Http404
         return FileResponse(
-            bytes(document.file_data),
+            io.BytesIO(bytes(document.file_data)),
             content_type='application/pdf',
             as_attachment=True,
             filename=document.original_filename,

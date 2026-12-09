@@ -20,7 +20,7 @@ class ExtractionService:
         self.normalizer = DocumentNormalizer()
         self.figure_storage = FigureStorageService()
 
-    def process_document(self, document_id):
+    def process_document(self, document_id, *, mark_ready=True):
         """
         Processes a document from pending -> ready.
         """
@@ -48,8 +48,8 @@ class ExtractionService:
                         document=document,
                         defaults={
                             "extraction_metadata": {
-                                "engine": "MinerU",
-                                "version": "4.0.12",
+                                "engine": self.adapter.engine_name or "MinerU",
+                                "version": self.adapter.engine_version or "unknown",
                                 "schema_version": self.normalizer.SCHEMA_VERSION,
                             },
                             "normalized_content": normalized_content,
@@ -88,8 +88,10 @@ class ExtractionService:
                         default_storage.delete(path)
                 raise
 
-            # 6. Transition to ready
-            DocumentLifecycleService.transition_to(document, Document.Status.READY)
+            # Standalone extraction keeps its historical ready transition. The
+            # upload pipeline defers ready until vector indexing also succeeds.
+            if mark_ready:
+                DocumentLifecycleService.transition_to(document, Document.Status.READY)
             return ext_doc
 
         except Exception as e:
