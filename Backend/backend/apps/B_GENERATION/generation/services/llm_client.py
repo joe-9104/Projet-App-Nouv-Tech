@@ -129,6 +129,7 @@ class FakeLLMClient:
 
         n = int(field('NOMBRE_DE_QUESTIONS', '5'))
         qtype = field('TYPE_DE_QUESTION', 'single')
+        formats = [f.strip() for f in field('FORMATS_AUTORISES', 'single-qcm').split(',')]
         difficulty = field('DIFFICULTE', 'medium')
         weak = re.findall(r'^CONCEPT_FAIBLE: (.+)$', user, re.MULTILINE)
         questions = []
@@ -136,9 +137,12 @@ class FakeLLMClient:
             concept = weak[(i - 1) % len(weak)] if weak and i <= max(1, round(n * 0.6)) else f'Notion {i}'
             correct = [True] if qtype == 'single' else [True, True]
             flags = correct + [False] * (4 - len(correct))
+            fmt = formats[(i - 1) % len(formats)]
             questions.append({
                 'text': f'Question de test numero {i} sur {concept} ?',
                 'type': qtype,
+                'format': fmt,
+                'context': '' if fmt == 'single-qcm' else f'I. Affirmation A\nII. Affirmation B\nIII. Affirmation C (question {i})',
                 'choices': [{'text': f'Proposition {k} de la question {i}', 'is_correct': f} for k, f in enumerate(flags, start=1)],
                 'explanation': f'Explication de test pour la question {i}, fondee sur le cours [S1].',
                 'concept': concept,

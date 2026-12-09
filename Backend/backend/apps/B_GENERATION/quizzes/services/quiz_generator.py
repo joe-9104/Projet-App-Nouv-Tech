@@ -24,6 +24,9 @@ from ..models import Choice, Question, QuizActivity
 
 DIFFICULTIES = ('easy', 'medium', 'hard')
 QUESTION_TYPES = ('single', 'multiple')
+FORMATS = ('single-qcm', 'conceptual-derivation', 'multi-select')
+# Secondes par question selon la difficulte (identique a DIFFICULTY_META du frontend)
+SECONDS_PER_QUESTION = {'easy': 75, 'medium': 90, 'hard': 115}
 MODES = ('auto', 'general')
 MAX_QUESTIONS = 20
 
@@ -52,11 +55,13 @@ def normalize_params(raw):
     qtype = raw.get('question_type') or 'single'
     difficulty = raw.get('difficulty') or None
     mode = raw.get('mode') or 'auto'
+    formats = [f for f in (raw.get('formats') or []) if f in FORMATS]
     return {
         'num_questions': max(1, min(n, MAX_QUESTIONS)),
         'question_type': qtype if qtype in QUESTION_TYPES else 'single',
         'difficulty': difficulty if difficulty in DIFFICULTIES else None,
         'mode': mode if mode in MODES else 'auto',
+        'formats': formats or ['single-qcm'],
     }
 
 
@@ -112,6 +117,7 @@ def generate_quiz(request: GenerationRequest, llm=None, profile_provider=None, r
                 course_key=course_key,
                 mode=mode,
                 profile_snapshot=asdict(profile),
+                time_limit_seconds=len(data['questions']) * SECONDS_PER_QUESTION[difficulty],
                 status=QuizActivity.Status.PUBLISHED,
             )
             for position, q in enumerate(data['questions'], start=1):
@@ -120,6 +126,8 @@ def generate_quiz(request: GenerationRequest, llm=None, profile_provider=None, r
                     position=position,
                     text=q['text'].strip(),
                     question_type=params['question_type'],
+                    format=q.get('format') if q.get('format') in params['formats'] else params['formats'][0],
+                    context=(q.get('context') or '').strip(),
                     explanation=q['explanation'].strip(),
                     concept_label=q['concept'].strip(),
                     difficulty=(q.get('difficulty') if q.get('difficulty') in DIFFICULTIES else difficulty),
@@ -141,7 +149,9 @@ def generate_quiz(request: GenerationRequest, llm=None, profile_provider=None, r
         lambda previous_errors: build_quiz_user_prompt(
             request.query, request.scope, prompt_params, mode, profile, context.context_text, previous_errors
         ),
-        lambda data, n: validate_quiz_generation(data, n, params['num_questions'], params['question_type']),
+        lambda data, n: validate_quiz_generation(
+            data, n, params['num_questions'], params['question_type'], params['formats']
+        ),
         persist,
         QUIZ_PROMPT_VERSION,
     )

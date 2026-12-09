@@ -101,8 +101,14 @@ def _validate_choices(choices, question_type, path):
     return errors
 
 
-def validate_quiz_generation(data, passage_count, num_questions, question_type):
-    """Renvoie la liste des erreurs d'un QCM genere (vide si valide)."""
+FORMATS = ('single-qcm', 'conceptual-derivation', 'multi-select')
+
+
+def validate_quiz_generation(data, passage_count, num_questions, question_type, allowed_formats=None):
+    """Renvoie la liste des erreurs d'un QCM genere (vide si valide).
+
+    allowed_formats : formats frontend autorises (None = pas de controle du format).
+    """
     if data is None:
         return [error('not_json', 'La reponse n\'est pas un objet JSON valide')]
     if data.get('insufficient_context') is True:
@@ -138,6 +144,15 @@ def validate_quiz_generation(data, passage_count, num_questions, question_type):
             errors.append(error('wrong_type', f'Type attendu: {question_type!r}, recu: {qtype!r}', f'{path}.type'))
 
         errors.extend(_validate_choices(q.get('choices'), question_type, path))
+
+        if allowed_formats:
+            fmt = q.get('format') or allowed_formats[0]
+            if fmt not in allowed_formats:
+                errors.append(error('wrong_format', f'Format {fmt!r} non autorise (autorises: {", ".join(allowed_formats)})', f'{path}.format'))
+            elif fmt == 'multi-select' and not (isinstance(q.get('context'), str) and q['context'].strip()):
+                errors.append(error('missing_context', 'Le format multi-select exige un "context" avec les propositions I, II, III', f'{path}.context'))
+        if q.get('context') is not None and not isinstance(q.get('context'), str):
+            errors.append(error('bad_context', '"context" doit etre du texte', f'{path}.context'))
 
         explanation = q.get('explanation')
         if not isinstance(explanation, str) or len(explanation.strip()) < MIN_EXPLANATION_CHARS:

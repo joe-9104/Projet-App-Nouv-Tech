@@ -6,7 +6,14 @@ from apps.B_GENERATION.generation.serializers import OptionalJSONField
 # Vocabulaire du frontend (Athenia) -> vocabulaire de B
 DIFFICULTY_ALIASES = {'foundational': 'easy', 'exam': 'medium', 'research': 'hard'}
 DIFFICULTY_CHOICES = ['easy', 'medium', 'hard', *DIFFICULTY_ALIASES]
+FRONT_DIFFICULTY = {v: k for k, v in DIFFICULTY_ALIASES.items()}  # easy -> foundational ...
 TYPE_CHOICES = ['single', 'multiple', 'single-qcm', 'conceptual-derivation', 'multi-select']
+FORMAT_IDS = ('single-qcm', 'conceptual-derivation', 'multi-select')
+
+
+def option_label(index):
+    """0 -> A, 1 -> B ... (lettre affichee par le frontend)."""
+    return chr(ord('A') + index)
 
 
 class QuizGenerateSerializer(serializers.Serializer):
@@ -30,6 +37,14 @@ class QuizGenerateSerializer(serializers.Serializer):
     )
     question_type = serializers.ChoiceField(choices=['single', 'multiple'], required=False)
     types = serializers.ListField(child=serializers.ChoiceField(choices=TYPE_CHOICES), required=False)
+    # Perimetre choisi dans le Quiz Center (chapitre / pages) et metadonnees d'affichage
+    chapter_id = serializers.CharField(required=False, allow_blank=True, max_length=100)
+    chapter_label = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    page_start = serializers.IntegerField(required=False, min_value=1)
+    page_end = serializers.IntegerField(required=False, min_value=1)
+    course_code = serializers.CharField(required=False, allow_blank=True, max_length=50)
+    document_title = serializers.CharField(required=False, allow_blank=True, max_length=255)
+    title = serializers.CharField(required=False, allow_blank=True, max_length=255)
     mode = serializers.ChoiceField(
         choices=['auto', 'general'], default='auto',
         help_text="auto : adapte au profil ; general : ignore l'historique.",
@@ -45,10 +60,18 @@ class QuizGenerateSerializer(serializers.Serializer):
         if attrs.get('course_id'):
             scope['course_id'] = attrs['course_id']
 
-        types = attrs.get('types') or []
-        question_type = attrs.get('question_type')
-        if not question_type:
-            question_type = 'multiple' if types and all(t in ('multiple', 'multi-select') for t in types) else 'single'
+        for key in ('chapter_id', 'chapter_label', 'course_code', 'document_title', 'title'):
+            if attrs.get(key):
+                scope[key] = attrs[key]
+        if attrs.get('page_start') or attrs.get('page_end'):
+            if attrs.get('page_start') and attrs.get('page_end') and attrs['page_start'] > attrs['page_end']:
+                raise serializers.ValidationError({'page_end': 'page_end doit etre >= page_start'})
+            scope['page_range'] = {k: attrs[f'page_{k}'] for k in ('start', 'end') if attrs.get(f'page_{k}')}
+
+        # Les 3 formats du frontend n'ont qu'UNE bonne reponse : la correction reste "single".
+        # Seul question_type='multiple' (format B historique) donne plusieurs bonnes reponses.
+        formats = [t for t in (attrs.get('types') or []) if t in FORMAT_IDS]
+        question_type = attrs.get('question_type') or 'single'
 
         concepts = attrs.get('concept_ids') or []
         query = (attrs.get('query') or '').strip() or ', '.join(concepts) or 'Revision du cours'
@@ -59,6 +82,7 @@ class QuizGenerateSerializer(serializers.Serializer):
             'num_questions': attrs.get('count') or attrs.get('num_questions') or 5,
             'difficulty': DIFFICULTY_ALIASES.get(difficulty, difficulty),
             'question_type': question_type,
+            'formats': formats or ['single-qcm'],
             'mode': attrs['mode'],
         }
 
@@ -68,6 +92,15 @@ class QuizSubmitSerializer(serializers.Serializer):
         help_text='Liste de {"question_id": 1, "choice_ids": [3]} ou dictionnaire {"1": "3"}',
         initial=list,
     )
+    duration_seconds = serializers.IntegerField(required=False, min_value=0, max_value=86400)
+    flagged_question_ids = serializers.ListField(child=serializers.CharField(), required=False)
+
+
+class QuizCheckSerializer(serializers.Serializer):
+    """Verification immediate d'UNE question (option \"instant check\" du frontend)."""
+
+    choice_id = serializers.CharField(required=False, allow_blank=True)
+    choice_ids = serializers.ListField(child=serializers.CharField(), required=False)
 
 
 def _source(question):
@@ -84,10 +117,19 @@ def serialize_quiz(activity):
     text/choices/concept sont conserves.
     """
     questions = activity.questions.prefetch_related('choices', 'sources').order_by('position')
+    scope = activity.scope or {}
     return {
         'id': str(activity.id),
         'title': activity.title,
         'difficulty': activity.difficulty,
+        'difficulty_id': FRONT_DIFFICULTY.get(activity.difficulty, 'exam'),
+        'time_limit_seconds': activity.time_limit_seconds,
+        'timeLimitSeconds': activity.time_limit_seconds,
+        'course_code': scope.get('course_code', ''),
+        'document_title': scope.get('document_title', ''),
+        'chapter_id': scope.get('chapter_id', 'all'),
+        'chapter_label': scope.get('chapter_label', ''),
+        'question_types': sorted({q.format for q in questions}),
         'mode': activity.mode,
         'course_key': activity.course_key,
         'document_id': activity.course_key,
@@ -100,12 +142,18 @@ def serialize_quiz(activity):
                 'text': q.text,
                 'prompt': q.text,
                 'type': q.question_type,
+                'format': q.format,
+                'questionType': q.format,
+                'context': q.context,
                 'concept': q.concept_label,
                 'conceptId': concept_id_for(q.concept_label),
                 'difficulty': q.difficulty,
                 'source': _source(q),
                 'choices': [{'id': c.id, 'position': c.position, 'text': c.text} for c in q.choices.all()],
-                'options': [{'id': str(c.id), 'text': c.text} for c in q.choices.all()],
+                'options': [
+                    {'id': str(c.id), 'label': option_label(i), 'text': c.text}
+                    for i, c in enumerate(q.choices.all())
+                ],
             }
             for q in questions
         ],
@@ -135,7 +183,9 @@ def serialize_generation(gen_request):
 def _attempt_summary(attempt):
     max_score = float(attempt.max_score or 0)
     score = float(attempt.score or 0)
-    correct = sum(1 for a in attempt.answers.all() if a.result.is_correct)
+    answers = list(attempt.answers.all())
+    correct = sum(1 for a in answers if a.result.is_correct)
+    unanswered = sum(1 for a in answers if not a.result.selected_choice_ids)
     return {
         'attempt_id': str(attempt.id),
         'activity_id': str(attempt.activity_id),
@@ -146,7 +196,12 @@ def _attempt_summary(attempt):
         'completed_at': attempt.submitted_at.isoformat() if attempt.submitted_at else None,
         'score': round(100 * score / max_score, 1) if max_score else 0.0,
         'correct_count': correct,
-        'total_questions': attempt.answers.count(),
+        'incorrect_count': len(answers) - correct - unanswered,
+        'unanswered_count': unanswered,
+        'total_questions': len(answers),
+        'duration_seconds': attempt.duration_seconds,
+        'flagged_question_ids': attempt.flagged_question_ids,
+        'time_limit_seconds': attempt.activity.time_limit_seconds,
     }
 
 
@@ -169,10 +224,17 @@ def serialize_attempt(attempt):
                 'is_correct': a.result.is_correct,
                 'selected_choice_ids': a.result.selected_choice_ids,
                 'correct_choice_ids': a.result.expected_choice_ids,
+                'selected_id': str(a.result.selected_choice_ids[0]) if a.result.selected_choice_ids else None,
+                'correct_id': str(a.result.expected_choice_ids[0]) if a.result.expected_choice_ids else None,
                 'explanation': a.result.correction_explanation,
                 'difficulty': a.result.difficulty,
+                'format': a.question.format,
+                'context': a.question.context,
                 'source': _source(a.question),
-                'options': [{'id': c.id, 'text': c.text} for c in a.question.choices.all()],
+                'options': [
+                    {'id': c.id, 'label': option_label(i), 'text': c.text}
+                    for i, c in enumerate(a.question.choices.all())
+                ],
             }
             for a in answers
         ],

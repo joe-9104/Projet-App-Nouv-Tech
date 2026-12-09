@@ -181,7 +181,8 @@ class FirstTimeTests(Base):
 
     def test_params_are_normalized(self):
         self.assertEqual(normalize_params({'num_questions': 99, 'question_type': 'x', 'difficulty': 'x', 'mode': 'x'}),
-                         {'num_questions': 20, 'question_type': 'single', 'difficulty': None, 'mode': 'auto'})
+                         {'num_questions': 20, 'question_type': 'single', 'difficulty': None, 'mode': 'auto',
+                          'formats': ['single-qcm']})
         self.assertEqual(normalize_params(None)['num_questions'], 5)
 
     def test_course_key(self):
@@ -475,12 +476,66 @@ class FrontendContractTests(TestCase):
     def test_frontend_vocabulary_for_difficulty_and_types(self):
         hard = self.front_generate(difficulty='research', types=['multi-select'])
         self.assertEqual(hard.data['quiz']['difficulty'], 'hard')
-        self.assertEqual({q['type'] for q in hard.data['quiz']['questions']}, {'multiple'})
+        # Le format multi-select du frontend a UNE seule bonne reponse (propositions composites I/II/III)
+        self.assertEqual({q['type'] for q in hard.data['quiz']['questions']}, {'single'})
+        self.assertEqual({q['format'] for q in hard.data['quiz']['questions']}, {'multi-select'})
+        self.assertTrue(all(q['context'] for q in hard.data['quiz']['questions']))
+        legacy = self.client.post('/api/quizzes/generate/', {'question_type': 'multiple'}, format='json')
+        self.assertEqual({q['type'] for q in legacy.data['quiz']['questions']}, {'multiple'})  # format B inchange
         easy = self.front_generate(difficulty='foundational', types=['single-qcm', 'conceptual-derivation'])
         self.assertEqual(easy.data['quiz']['difficulty'], 'easy')
         self.assertEqual({q['type'] for q in easy.data['quiz']['questions']}, {'single'})
         bare = self.client.post('/api/quizzes/generate/', {}, format='json')
         self.assertEqual(bare.status_code, 201, bare.content)  # tout est facultatif
+
+    def test_mixed_formats_time_limit_and_scope_metadata(self):
+        res = self.front_generate(
+            count=4, difficulty='research', types=['single-qcm', 'conceptual-derivation', 'multi-select'],
+            chapter_id='ch2', chapter_label='Chapitre 2', page_start=4, page_end=20,
+            course_code='CS 229', document_title='Lecture 08',
+        )
+        self.assertEqual(res.status_code, 201, res.content)
+        quiz = res.data['quiz']
+        self.assertEqual(quiz['time_limit_seconds'], 4 * 115)
+        self.assertEqual((quiz['difficulty_id'], quiz['course_code'], quiz['chapter_id']), ('research', 'CS 229', 'ch2'))
+        self.assertEqual({q['format'] for q in quiz['questions']}, {'single-qcm', 'conceptual-derivation', 'multi-select'})
+        activity = QuizActivity.objects.get(pk=quiz['id'])
+        self.assertEqual(activity.scope['page_range'], {'start': 4, 'end': 20})
+        self.assertEqual([o['label'] for o in quiz['questions'][0]['options']], ['A', 'B', 'C', 'D'])
+        bad = self.front_generate(page_start=9, page_end=3)
+        self.assertEqual(bad.status_code, 400)
+
+    def test_instant_check_reveals_only_the_checked_question(self):
+        quiz = self.front_generate().data['quiz']
+        q = quiz['questions'][0]
+        right = Question.objects.get(pk=q['id']).choices.get(is_correct=True)
+        wrong = Question.objects.get(pk=q['id']).choices.filter(is_correct=False).first()
+        url = f"/api/quizzes/{quiz['id']}/questions/{q['id']}/check/"
+        ok = self.client.post(url, {'choice_id': str(right.id)}, format='json')
+        self.assertEqual((ok.status_code, ok.data['is_correct'], ok.data['correct_id']), (200, True, str(right.id)))
+        ko = self.client.post(url, {'choice_ids': [str(wrong.id)]}, format='json')
+        self.assertFalse(ko.data['is_correct'])
+        self.assertTrue(ko.data['explanation'])
+        self.assertEqual(self.client.post(url, {'choice_id': '999999'}, format='json').status_code, 400)
+        self.assertEqual(QuizAttempt.objects.count(), 0)  # ne cree aucune tentative
+        other = get_user_model().objects.create_user('autre', password='pw')
+        stranger = APIClient()
+        stranger.force_authenticate(other)
+        self.assertEqual(stranger.post(url, {'choice_id': str(right.id)}, format='json').status_code, 404)
+
+    def test_submit_stores_duration_and_flagged_questions(self):
+        quiz = self.front_generate().data['quiz']
+        ids = [q['id'] for q in quiz['questions']]
+        sub = self.client.post(f"/api/quizzes/{quiz['id']}/submit/", {
+            'answers': {}, 'duration_seconds': 125, 'flagged_question_ids': [str(ids[1]), '99999'],
+        }, format='json')
+        self.assertEqual(sub.status_code, 201, sub.content)
+        self.assertEqual((sub.data['duration_seconds'], sub.data['flagged_question_ids']), (125, [ids[1]]))
+        row = self.client.get('/api/quizzes/history/').data[0]
+        self.assertEqual((row['duration_seconds'], row['flagged_question_ids']), (125, [ids[1]]))
+        self.assertEqual((row['unanswered_count'], row['incorrect_count'], row['correct_count']), (3, 0, 0))
+        detail = self.client.get(f"/api/quizzes/attempts/{row['attempt_id']}/").data
+        self.assertTrue(all(r['correct_id'] and r['selected_id'] is None for r in detail['results']))
 
     def test_submit_with_dictionary_answers_returns_official_payload(self):
         quiz = self.front_generate().data['quiz']

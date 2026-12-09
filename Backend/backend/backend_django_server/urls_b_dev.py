@@ -26,3 +26,5 @@ if _project_patterns is None:
     urlpatterns = [path('admin/', admin.site.urls)] + _b_routes
 else:
     urlpatterns = list(_project_patterns) + _b_routes
+path('api/generation/', include('apps.B_GENERATION.generation.urls')),
+path('api/quizzes/', include('apps.B_GENERATION.quizzes.urls')),

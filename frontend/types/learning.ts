@@ -71,10 +71,12 @@ export interface QuizQuestion {
   concept: string;
   prompt: string;
   context?: string;
-  options: { id: string; text: string }[];
+  options: { id: string; text: string; serverId?: string }[];
   correctId: string;
   explanation: string;
   source: { page: number; section: string };
+  /** Id de la question côté backend (quiz généré par System B). */
+  serverId?: number;
 }
 
 export interface Quiz {

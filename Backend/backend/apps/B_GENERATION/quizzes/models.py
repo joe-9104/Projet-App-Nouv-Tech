@@ -37,6 +37,8 @@ class QuizActivity(models.Model):
     mode = models.CharField(max_length=10, choices=Mode.choices, default=Mode.INITIAL)
     # Profil de l'etudiant tel que B l'a vu au moment de la generation (tracabilite)
     profile_snapshot = models.JSONField(default=dict, blank=True)
+    # Duree limite proposee au frontend (secondes) ; 0 = pas de limite
+    time_limit_seconds = models.PositiveIntegerField(default=0)
     status = models.CharField(
         max_length=20, choices=Status.choices, default=Status.DRAFT
     )
@@ -55,12 +57,21 @@ class Question(models.Model):
         SINGLE = 'single', 'Single choice'
         MULTIPLE = 'multiple', 'Multiple choice'
 
+    class Format(models.TextChoices):
+        # Formats du frontend (Quiz Center). Ils ne changent pas la correction (question_type).
+        SINGLE_QCM = 'single-qcm', 'Single-choice QCM'
+        DERIVATION = 'conceptual-derivation', 'Conceptual + Derivation'
+        MULTI_SELECT = 'multi-select', 'Multiple-select (propositions I, II, III)'
+
     activity = models.ForeignKey(
         QuizActivity, on_delete=models.CASCADE, related_name='questions'
     )
     position = models.PositiveIntegerField()
     text = models.TextField()
     question_type = models.CharField(max_length=10, choices=QuestionType.choices)
+    format = models.CharField(max_length=30, choices=Format.choices, default=Format.SINGLE_QCM)
+    # Enonce complementaire : formules/etapes (derivation) ou propositions I, II, III (multi-select)
+    context = models.TextField(blank=True)
     explanation = models.TextField(blank=True)
     # Concept pedagogique candidat (le vrai modele Concept appartient au System C)
     concept_label = models.CharField(max_length=255, blank=True)
@@ -126,6 +137,9 @@ class QuizAttempt(models.Model):
     submitted_at = models.DateTimeField(null=True, blank=True)
     score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
     max_score = models.DecimalField(max_digits=6, decimal_places=2, null=True, blank=True)
+    # Envoyes par le frontend a la soumission
+    duration_seconds = models.PositiveIntegerField(null=True, blank=True)
+    flagged_question_ids = models.JSONField(default=list, blank=True)
 
     class Meta:
         ordering = ['-started_at']
