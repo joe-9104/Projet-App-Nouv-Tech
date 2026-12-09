@@ -2,6 +2,8 @@ import os
 import json
 import tempfile
 import logging
+from importlib.metadata import PackageNotFoundError, version
+from importlib.util import find_spec
 from typing import Tuple, Optional, Dict, Any
 from django.conf import settings
 from django.core.files.base import ContentFile
@@ -18,13 +20,16 @@ class MinerUAdapter:
     """
 
     def __init__(self):
-        try:
+        if find_spec("mineru") is not None:
             from mineru.parser import parse
             self.parse = parse
             self.fitz = None
             self.engine_name = "MinerU"
-            self.engine_version = "4.0.12"
-        except ImportError:
+            try:
+                self.engine_version = version("mineru")
+            except PackageNotFoundError:
+                self.engine_version = "unknown"
+        else:
             self.parse = None
             try:
                 import pymupdf
