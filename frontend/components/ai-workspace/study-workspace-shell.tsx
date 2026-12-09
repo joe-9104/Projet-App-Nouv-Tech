@@ -89,9 +89,14 @@ export function StudyWorkspaceShell({ documentId }: { documentId: string }) {
   const isDemo = isDemoDocument(documentId);
   const isDesktop = useIsDesktop();
 
+  useEffect(() => {
+    if (isDemo) {
+      router.replace("/workspace");
+    }
+  }, [isDemo, router]);
+
   const docQuery = useDocument(isDemo ? undefined : documentId);
   const docsListQuery = useDocuments();
-  const indexMutation = useIndexDocument();
 
   const { highlights, addHighlight, removeHighlight } = useDocumentHighlights(documentId);
 
@@ -163,23 +168,11 @@ export function StudyWorkspaceShell({ documentId }: { documentId: string }) {
     [isDesktop],
   );
 
-  const handleIndexDocument = useCallback(() => {
-    if (isDemo || !realDoc) return;
-    indexMutation.mutate(realDoc.id, {
-      onSuccess: (res) => {
-        toast.success(`Indexed ${res.chunk_count} searchable passages`);
-      },
-      onError: (err) => {
-        const msg =
-          err instanceof ApiError
-            ? err.message
-            : "Could not index document. Make sure extraction has finished.";
-        toast.error(msg);
-      },
-    });
-  }, [indexMutation, isDemo, realDoc]);
-
   const realDocs = docsListQuery.data?.results ?? [];
+
+  if (isDemo) {
+    return null;
+  }
 
   // Handle missing/failed real document fetch cleanly
   if (!isDemo && docQuery.isError) {
@@ -239,8 +232,6 @@ export function StudyWorkspaceShell({ documentId }: { documentId: string }) {
       totalPages={totalPages}
       currentPage={currentPage}
       documentStatus={realDoc?.status}
-      isIndexing={indexMutation.isPending}
-      onIndexDocument={isDemo ? undefined : handleIndexDocument}
       quotedPassage={quotedPassage}
       onClearQuote={() => setQuotedPassage(null)}
       pendingAction={pendingAction}
@@ -281,19 +272,6 @@ export function StudyWorkspaceShell({ documentId }: { documentId: string }) {
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
-              <DropdownMenuLabel>Interactive Preview</DropdownMenuLabel>
-              <DropdownMenuItem
-                onSelect={() => router.push(`/workspace/${DEMO_DOCUMENT_ID}`)}
-                className="justify-between"
-              >
-                <span className="flex min-w-0 items-center gap-2">
-                  <Sparkles className="size-3.5 shrink-0 !text-champagne" />
-                  <span className="truncate font-medium">CS 229 · Backpropagation</span>
-                </span>
-                {isDemo && <Check className="size-3.5 shrink-0 !text-gold-ink" />}
-              </DropdownMenuItem>
-
-              <DropdownMenuSeparator />
               <DropdownMenuLabel>Your Uploaded PDFs ({realDocs.length})</DropdownMenuLabel>
 
               {realDocs.length === 0 ? (
@@ -341,48 +319,18 @@ export function StudyWorkspaceShell({ documentId }: { documentId: string }) {
 
         {/* Right: Actions */}
         <div className="flex shrink-0 items-center gap-1.5">
-          {!isDemo && realDoc && (
-            <>
-              <Tooltip
-                content={
-                  realDoc.status === "ready"
-                    ? "Index extracted text for semantic RAG search"
-                    : "Wait until extraction reaches Ready before indexing"
-                }
-              >
-                <Button
-                  size="xs"
-                  variant="secondary"
-                  loading={indexMutation.isPending}
-                  disabled={realDoc.status !== "ready"}
-                  onClick={handleIndexDocument}
+          {realDoc && (
+            <Tooltip content="Download original PDF">
+              <Button size="icon-xs" variant="ghost" asChild>
+                <a
+                  href={documentsApi.fileUrl(realDoc.id)}
+                  download={realDoc.original_filename}
+                  aria-label="Download PDF"
                 >
-                  <DatabaseZap className="size-3.5 text-champagne" />
-                  <span className="hidden sm:inline">Index</span>
-                </Button>
-              </Tooltip>
-
-              <Tooltip content="Download original PDF">
-                <Button size="icon-xs" variant="ghost" asChild>
-                  <a
-                    href={documentsApi.fileUrl(realDoc.id)}
-                    download={realDoc.original_filename}
-                    aria-label="Download PDF"
-                  >
-                    <Download className="size-3.5" />
-                  </a>
-                </Button>
-              </Tooltip>
-            </>
-          )}
-
-          {isDemo && (
-            <Button size="xs" variant="secondary" asChild className="hidden sm:inline-flex">
-              <Link href="/documents">
-                <Upload className="size-3.5" />
-                Upload PDF
-              </Link>
-            </Button>
+                  <Download className="size-3.5" />
+                </a>
+              </Button>
+            </Tooltip>
           )}
 
           <Button

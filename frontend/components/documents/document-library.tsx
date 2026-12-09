@@ -418,11 +418,7 @@ function DocumentLibraryContent() {
                               </DropdownMenuItem>
                               <DropdownMenuItem onSelect={() => setSelectedDoc(doc)}>
                                 <Info />
-                                Document details &amp; course tag
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => void triggerIndex(doc)}>
-                                <RefreshCw />
-                                Trigger RAG indexing
+                                Document details
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
                               <DropdownMenuItem asChild>

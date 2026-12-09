@@ -154,68 +154,13 @@ export function WorkspacePicker() {
         }
       />
 
-      {/* Prominent Interactive Demo Workspace Banner */}
-      <section
-        aria-label="Interactive demo workspace"
-        className="overflow-hidden rounded-xl border border-gold-line/80 bg-surface shadow-xs"
-      >
-        <div className="grid gap-6 p-5 sm:p-6 lg:grid-cols-[1fr_auto] lg:items-center">
-          <div className="min-w-0 space-y-2.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2 py-0.5 font-mono text-[11px] font-semibold text-gold">
-                {DEMO_DOCUMENT_META.courseCode}
-              </span>
-              <PreviewBadge feature="aiChat" />
-              <span className="font-mono text-[11px] text-fg-3">
-                {DEMO_DOCUMENT_META.totalPages} pages · Interactive tour
-              </span>
-            </div>
-
-            <div>
-              <h2 className="text-[17px] font-semibold leading-6 tracking-[-0.02em] text-fg sm:text-[19px]">
-                {DEMO_DOCUMENT_META.title}
-              </h2>
-              <p className="mt-1 max-w-2xl text-[13.5px] leading-5.5 text-fg-2">
-                Explore the full split-screen study experience right away—complete with clickable{" "}
-                <span className="font-mono text-xs text-gold-ink">Source: §3.2 · Page 12</span>{" "}
-                citations, floating text-selection actions, academic figures, and persistent highlights.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 pt-1 text-xs text-fg-2">
-              <span className="inline-flex items-center gap-1.5">
-                <SplitSquareHorizontal className="size-3.5 text-champagne" aria-hidden />
-                Resizable split view
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Highlighter className="size-3.5 text-champagne" aria-hidden />
-                Select-to-explain toolbar
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <Sparkles className="size-3.5 text-champagne" aria-hidden />
-                Citation jump pulse
-              </span>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <Button variant="primary" size="lg" asChild>
-              <Link href={`/workspace/${DEMO_DOCUMENT_ID}`}>
-                Open Demo Workspace
-                <ArrowRight className="size-4 text-gold" />
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-
       {/* Real Uploaded PDFs Section */}
       <section aria-label="Your documents" className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <SectionHeader
             eyebrow="Your Library"
             title={`Uploaded PDFs${docs.length > 0 ? ` (${docs.length})` : ""}`}
-            description="Live documents stored on your account. Ready PDFs can be indexed for semantic RAG passage retrieval."
+            description="Open any uploaded PDF to read, highlight, and ask your AI Tutor questions."
           />
 
           <div className="flex flex-wrap items-center gap-2">
@@ -358,17 +303,6 @@ export function WorkspacePicker() {
                   </div>
 
                   <div className="flex items-center justify-end gap-1.5">
-                    {doc.status === "ready" && (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        loading={indexingId === doc.id && indexMutation.isPending}
-                        onClick={() => handleQuickIndex(doc.id)}
-                      >
-                        <DatabaseZap className="size-3.5 text-champagne" />
-                        Index
-                      </Button>
-                    )}
                     <Button size="xs" variant="secondary" asChild>
                       <Link href={`/workspace/${doc.id}`}>
                         Open

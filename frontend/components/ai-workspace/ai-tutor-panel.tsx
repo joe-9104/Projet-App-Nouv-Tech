@@ -200,17 +200,11 @@ export function AiTutorPanel({
     });
   };
 
-  const starterPrompts = isDemo
-    ? [
-        "How do residual skip connections prevent vanishing gradients?",
-        "Compare ReLU vs. Sigmoid derivatives on Page 15",
-        "Summarize reverse-mode AD and the Baur–Strassen principle",
-      ]
-    : [
-        "Find the main definitions and key theorems in this document",
-        `Search key equations and concepts on Page ${currentPage}`,
-        "Retrieve core takeaways and summary points",
-      ];
+  const starterPrompts = [
+    "Explain the main ideas of this lesson in simple words",
+    `What are the most important things to remember on Page ${currentPage}?`,
+    "Give me a short summary of this document for exam revision",
+  ];
 
   const isDocProcessing = !isDemo && (documentStatus === "pending" || documentStatus === "processing");
 
@@ -281,27 +275,12 @@ export function AiTutorPanel({
         </div>
       </div>
 
-      {/* Honest retrieval note for real documents */}
-      {!isDemo && (
+      {/* Status notice only while document is still processing */}
+      {isDocProcessing && (
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line-subtle bg-gold-tint/45 px-4 py-1.5 text-[11.5px] text-gold-ink">
           <span className="min-w-0 truncate">
-            Live semantic passage retrieval via <code className="font-mono text-[10.5px]">/api/documents/search/</code>.
+            Preparing your PDF automatically in the background…
           </span>
-          {isDocProcessing ? (
-            <span className="shrink-0 font-mono text-[10.5px]">Extracting…</span>
-          ) : (
-            onIndexDocument && (
-              <button
-                type="button"
-                onClick={onIndexDocument}
-                disabled={isIndexing || documentStatus !== "ready"}
-                className="inline-flex shrink-0 items-center gap-1 font-medium underline decoration-gold-line underline-offset-2 hover:text-fg disabled:opacity-50"
-              >
-                <DatabaseZap className="size-3" aria-hidden />
-                {isIndexing ? "Indexing…" : "Index"}
-              </button>
-            )
-          )}
         </div>
       )}
 
@@ -317,14 +296,12 @@ export function AiTutorPanel({
                 Ask anything inside this document
               </h3>
               <p className="mt-1 text-[12.5px] leading-5 text-fg-2">
-                {isDemo
-                  ? "Select any passage on the left to explain, simplify, or highlight—or click a cited source chip to jump straight to that page."
-                  : "Every query runs semantic search across your indexed PDF chunks and returns clickable page & section citations."}
+                Ask any question about your course PDF and get clear answers with clickable page citations.
               </p>
 
               {isDocProcessing && (
                 <div className="mt-3 rounded-lg border border-warning/30 bg-warning-bg px-3 py-2 text-xs text-warning-ink">
-                  This PDF is still being extracted. Once status reaches <strong>Ready</strong>, click <strong>Index</strong> to enable semantic retrieval.
+                  This PDF is still being prepared automatically. Once status reaches <strong>Ready</strong>, you can ask questions right away.
                 </div>
               )}
 

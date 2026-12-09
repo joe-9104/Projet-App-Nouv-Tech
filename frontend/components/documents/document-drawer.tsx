@@ -125,10 +125,6 @@ export function DocumentDetailDialog({
 
         <DialogFooter className="sm:justify-between">
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={handleIndex} loading={indexMutation.isPending}>
-              <RefreshCw />
-              Run RAG index
-            </Button>
             <Button asChild variant="secondary" size="sm">
               <a href={documentsApi.fileUrl(document.id)} download={document.original_filename}>
                 <Download />
