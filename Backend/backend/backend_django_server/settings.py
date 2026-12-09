@@ -148,9 +148,34 @@ GOOGLE_OAUTH_CLIENT_ID = os.environ.get('GOOGLE_OAUTH_CLIENT_ID', '')
 REST_FRAMEWORK = {
     'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.SessionAuthentication'],
     'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_THROTTLE_RATES': {
+        'auth_login': '15/min',
+        'auth_register': '10/min',
+        'auth_password_reset': '5/min',
+        'auth_password_confirm': '10/min',
+    },
 }
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = os.environ.get('SESSION_COOKIE_SAMESITE', 'Lax')
 SESSION_COOKIE_SECURE = os.environ.get('SESSION_COOKIE_SECURE', '0') == '1'
 CSRF_COOKIE_SECURE = os.environ.get('CSRF_COOKIE_SECURE', '0') == '1'
+
+# Email & Gmail SMTP configuration
+MAIL_PROVIDER = os.environ.get('MAIL_PROVIDER', 'gmail')
+MAIL_USER = os.environ.get('MAIL_USER', '')
+MAIL_APP_PASSWORD = os.environ.get('MAIL_APP_PASSWORD', '')
+MAIL_FROM_NAME = os.environ.get('MAIL_FROM_NAME', 'Athenia')
+MAIL_FROM_EMAIL = os.environ.get('MAIL_FROM_EMAIL', MAIL_USER or 'no-reply@athenia.local')
+
+EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.smtp.EmailBackend')
+EMAIL_HOST = os.environ.get('EMAIL_HOST', 'smtp.gmail.com')
+EMAIL_PORT = int(os.environ.get('EMAIL_PORT', '587'))
+EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', '1') == '1'
+EMAIL_HOST_USER = MAIL_USER
+EMAIL_HOST_PASSWORD = MAIL_APP_PASSWORD
+DEFAULT_FROM_EMAIL = f'{MAIL_FROM_NAME} <{MAIL_FROM_EMAIL}>'
+EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '15'))
+
+FRONTEND_BASE_URL = os.environ.get('FRONTEND_BASE_URL', 'http://localhost:3000').rstrip('/')
+PASSWORD_RESET_TOKEN_EXPIRY_MINUTES = int(os.environ.get('PASSWORD_RESET_TOKEN_EXPIRY_MINUTES', '30'))

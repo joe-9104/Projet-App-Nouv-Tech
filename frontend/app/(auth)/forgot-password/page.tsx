@@ -4,18 +4,18 @@ import { useState } from "react";
 import Link from "next/link";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Mail } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Mail } from "lucide-react";
 import { AuthShell } from "@/features/auth/auth-shell";
 import { forgotSchema, type ForgotValues } from "@/features/auth/schemas";
 import { passwordApi } from "@/features/auth/password.api";
 import { Field, Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { PreviewBadge } from "@/components/preview";
-import { NotIntegratedError } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
 
 export default function ForgotPasswordPage() {
-  const [integrationNotice, setIntegrationNotice] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [sentDetail, setSentDetail] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
 
   const {
@@ -28,15 +28,17 @@ export default function ForgotPasswordPage() {
   });
 
   async function onSubmit(values: ForgotValues) {
-    setIntegrationNotice(null);
-    setSubmittedEmail(values.email);
+    setServerError(null);
+    setSentDetail(null);
     try {
-      await passwordApi.requestReset({ email: values.email });
+      const res = await passwordApi.requestReset({ email: values.email });
+      setSubmittedEmail(values.email);
+      setSentDetail(res.detail);
     } catch (err) {
-      if (err instanceof NotIntegratedError) {
-        setIntegrationNotice(err.message);
+      if (err instanceof ApiError) {
+        setServerError(err.message);
       } else {
-        setIntegrationNotice("Password recovery could not be completed.");
+        setServerError("Unable to send a password reset email right now. Please try again.");
       }
     }
   }
@@ -44,7 +46,7 @@ export default function ForgotPasswordPage() {
   return (
     <AuthShell
       title="Reset your password"
-      subtitle="Enter the email address associated with your Athenia account to request a recovery link."
+      subtitle="Enter the email address associated with your account and we will send a time-limited recovery link."
       footer={
         <Link href="/login" className="inline-flex items-center gap-1.5 font-medium text-fg hover:text-gold-ink">
           <ArrowLeft className="size-3.5" />
@@ -53,43 +55,60 @@ export default function ForgotPasswordPage() {
       }
     >
       <div className="space-y-5">
-        <div className="flex items-center justify-between rounded-lg border border-dashed border-gold-line bg-gold-tint/70 px-3.5 py-2.5 text-xs text-fg-2">
-          <span>Backend endpoint pending (<code className="font-mono text-gold-ink">POST /api/auth/password-reset/</code>)</span>
-          <PreviewBadge feature="passwordReset" />
-        </div>
-
-        {integrationNotice && (
-          <Alert tone="warning" title="Email dispatch not yet connected">
-            <p>{integrationNotice}</p>
-            {submittedEmail && (
-              <p className="mt-1.5 text-xs">
-                No email was sent to <span className="font-mono">{submittedEmail}</span>. Once the Django password-reset endpoint is enabled, this form will dispatch recovery tokens automatically. You can also inspect the{" "}
-                <Link href="/reset-password?token=demo-token" className="font-medium underline">
-                  reset confirmation screen
-                </Link>
-                .
-              </p>
-            )}
+        {serverError && (
+          <Alert tone="error" title="Could not send recovery email">
+            {serverError}
           </Alert>
         )}
 
-        <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
-          <Field label="Account email" htmlFor="forgot-email" error={errors.email?.message}>
-            <Input
-              id="forgot-email"
-              type="email"
-              autoComplete="email"
-              placeholder="clara.moreau@university.edu"
-              leading={<Mail />}
-              aria-invalid={Boolean(errors.email)}
-              {...register("email")}
-            />
-          </Field>
+        {sentDetail ? (
+          <div className="space-y-4">
+            <Alert tone="success" title="Check your inbox">
+              <div className="flex items-start gap-2">
+                <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
+                <div>
+                  <p>{sentDetail}</p>
+                  {submittedEmail && (
+                    <p className="mt-1.5 text-xs text-fg-2">
+                      Requested for <span className="font-mono font-medium text-fg">{submittedEmail}</span>. The link expires in 30 minutes and can only be used once.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </Alert>
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="w-full"
+              onClick={() => {
+                setSentDetail(null);
+                setServerError(null);
+              }}
+            >
+              Send to a different email
+            </Button>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+            <Field label="Account email" htmlFor="forgot-email" error={errors.email?.message}>
+              <Input
+                id="forgot-email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@university.edu"
+                leading={<Mail />}
+                className="h-11"
+                aria-invalid={Boolean(errors.email)}
+                {...register("email")}
+              />
+            </Field>
 
-          <Button type="submit" variant="primary" size="lg" loading={isSubmitting} className="w-full">
-            Request recovery link
-          </Button>
-        </form>
+            <Button type="submit" variant="gold" size="lg" loading={isSubmitting} className="w-full rounded-lg font-semibold">
+              {isSubmitting ? "Sending recovery link..." : "Send recovery link"}
+            </Button>
+          </form>
+        )}
       </div>
     </AuthShell>
   );

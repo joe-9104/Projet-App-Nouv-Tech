@@ -6,11 +6,10 @@ import { CheckCircle2, FileUp, Upload, X } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Progress, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/controls";
+import { Progress } from "@/components/ui/controls";
 import { Alert } from "@/components/ui/alert";
 import { useUploadDocument } from "@/features/documents/use-documents";
 import { useDocumentCourseTags } from "@/features/courses/local-course-tags";
-import { previewCourses } from "@/mocks/learning";
 import { ApiError } from "@/lib/api/errors";
 import { cn, formatBytes } from "@/lib/utils";
 
@@ -175,26 +174,6 @@ export function UploadDocumentDialog({
                 <p className="mt-1 text-xs text-fg-2">PDF format · up to 10 MB · isolated to your account</p>
               </>
             )}
-          </div>
-
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <label className="text-[13px] font-medium text-fg">Course collection (optional)</label>
-              <span className="text-[11px] text-fg-3">Saved locally until course API lands</span>
-            </div>
-            <Select value={courseId} onValueChange={setCourseId}>
-              <SelectTrigger aria-label="Course collection">
-                <SelectValue placeholder="Unassigned" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="unassigned">General library (unassigned)</SelectItem>
-                {previewCourses.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.code} — {c.title}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
 
           {upload.isPending && (

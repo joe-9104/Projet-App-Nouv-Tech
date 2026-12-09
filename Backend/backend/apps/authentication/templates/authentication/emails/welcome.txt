@@ -1,0 +1,6 @@
+Welcome to {{ brand_name }}, {{ display_name }}!
+
+Your academic workspace is ready. Upload your course PDFs, ask source-grounded questions, and track your concept mastery as you study.
+
+Open your dashboard:
+{{ dashboard_url }}

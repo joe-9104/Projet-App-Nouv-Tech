@@ -8,7 +8,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { CheckCircle2, GraduationCap, KeyRound, LogOut, RotateCcw, Save, ShieldCheck, Sliders } from "lucide-react";
 import { toast } from "sonner";
-import { displayName, useAuth } from "@/features/auth/auth-provider";
+import { useQueryClient } from "@tanstack/react-query";
+import { displayName, ME_KEY, useAuth } from "@/features/auth/auth-provider";
 import { useDocuments } from "@/features/documents/use-documents";
 import { profileApi } from "@/features/profile/profile.api";
 import { PasswordInput, PasswordStrength } from "@/features/auth/password-fields";
@@ -23,7 +24,7 @@ import { Field, Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "@/components/ui/controls";
 import { PageHeader, SectionHeader, Surface } from "@/components/ui/surface";
 import { Enter } from "@/components/motion";
-import { NotIntegratedError } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
 import { initials } from "@/lib/utils";
 
 interface LocalAcademicPrefs {
@@ -40,14 +41,14 @@ interface LocalAcademicPrefs {
 
 const DEFAULT_PREFS: LocalAcademicPrefs = {
   birthDate: "",
-  program: "M.Sc. Computer Science & AI",
-  institution: "Faculty of Sciences & Techniques (FST)",
-  semester: "Fall Semester 2026",
-  weeklyGoalHours: 16,
+  program: "",
+  institution: "",
+  semester: "",
+  weeklyGoalHours: 8,
   alwaysCitePages: true,
-  weeklyDigest: true,
+  weeklyDigest: false,
   lowMasteryAlerts: true,
-  defaultQuizQuestions: "8",
+  defaultQuizQuestions: "5",
 };
 
 const PREFS_KEY = "athenia.preferences.v1";
@@ -135,10 +136,12 @@ function AccountCredentialsEditor({
   lastName: string;
   email: string;
 }) {
-  const [notice, setNotice] = useState<string | null>(null);
+  const qc = useQueryClient();
+  const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
+    setError,
     reset,
     formState: { errors, isDirty, isSubmitting },
   } = useForm<AccountFormValues>({
@@ -147,15 +150,25 @@ function AccountCredentialsEditor({
   });
 
   async function onSubmit(values: AccountFormValues) {
-    setNotice(null);
+    setServerError(null);
     try {
-      await profileApi.updateMe(values);
+      const updated = await profileApi.updateMe(values);
+      qc.setQueryData(ME_KEY, updated);
+      reset({
+        first_name: updated.first_name,
+        last_name: updated.last_name,
+        email: updated.email,
+      });
+      toast.success("Account details updated.");
     } catch (err) {
-      setNotice(
-        err instanceof NotIntegratedError
-          ? err.message
-          : "Could not update your account profile.",
-      );
+      if (err instanceof ApiError) {
+        if (err.fieldErrors.email?.[0]) setError("email", { message: err.fieldErrors.email[0] });
+        if (err.fieldErrors.first_name?.[0]) setError("first_name", { message: err.fieldErrors.first_name[0] });
+        if (err.fieldErrors.last_name?.[0]) setError("last_name", { message: err.fieldErrors.last_name[0] });
+        setServerError(err.message);
+      } else {
+        setServerError("Could not update your account profile.");
+      }
     }
   }
 
@@ -165,10 +178,10 @@ function AccountCredentialsEditor({
         title={
           <span className="inline-flex items-center gap-2">
             Account details
-            <Badge tone="success">GET /api/auth/me/</Badge>
+            <Badge tone="success">Live</Badge>
           </span>
         }
-        description="Loaded from your Django session. Saving edits requires PATCH /api/auth/me/ on the backend."
+        description="Synced directly with your Django user account (GET / PATCH /api/auth/me/)."
       />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 space-y-4">
@@ -185,9 +198,9 @@ function AccountCredentialsEditor({
           <Input id="prof-email" type="email" aria-invalid={Boolean(errors.email)} {...register("email")} />
         </Field>
 
-        {notice && (
-          <Alert tone="warning" title="Server update not yet available">
-            {notice}
+        {serverError && (
+          <Alert tone="error" title="Could not update account">
+            {serverError}
           </Alert>
         )}
 
@@ -197,7 +210,7 @@ function AccountCredentialsEditor({
           </span>
           <div className="flex items-center gap-2">
             {isDirty && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => { reset(); setNotice(null); }}>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { reset(); setServerError(null); }}>
                 <RotateCcw className="size-3.5" />
                 Cancel
               </Button>
@@ -214,10 +227,11 @@ function AccountCredentialsEditor({
 }
 
 function ChangePasswordCard() {
-  const [notice, setNotice] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
   const {
     register,
     watch,
+    setError,
     reset,
     handleSubmit,
     formState: { errors, isDirty, isSubmitting },
@@ -230,18 +244,26 @@ function ChangePasswordCard() {
   const newPasswordValue = watch("new_password");
 
   async function onSubmit(values: ChangePasswordValues) {
-    setNotice(null);
+    setServerError(null);
     try {
-      await profileApi.changePassword({
+      const res = await profileApi.changePassword({
         current_password: values.current_password,
         new_password: values.new_password,
       });
+      reset();
+      toast.success(res.detail || "Password updated successfully.");
     } catch (err) {
-      setNotice(
-        err instanceof NotIntegratedError
-          ? err.message
-          : "Could not change your password.",
-      );
+      if (err instanceof ApiError) {
+        if (err.fieldErrors.current_password?.[0]) {
+          setError("current_password", { message: err.fieldErrors.current_password[0] });
+        }
+        if (err.fieldErrors.new_password?.[0]) {
+          setError("new_password", { message: err.fieldErrors.new_password.join(" ") });
+        }
+        setServerError(err.message);
+      } else {
+        setServerError("Could not change your password.");
+      }
     }
   }
 
@@ -252,10 +274,10 @@ function ChangePasswordCard() {
           <span className="inline-flex items-center gap-2">
             <KeyRound className="size-4 text-champagne" />
             Change password
-            <PreviewBadge feature="profile" />
+            <Badge tone="success">Live</Badge>
           </span>
         }
-        description="Prepared for Django password change integration (POST /api/auth/password/change/)."
+        description="Update your password securely while keeping your current session active."
       />
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="mt-5 space-y-4">
@@ -274,15 +296,15 @@ function ChangePasswordCard() {
           <PasswordInput id="cp-confirm" autoComplete="new-password" aria-invalid={Boolean(errors.confirm_password)} {...register("confirm_password")} />
         </Field>
 
-        {notice && (
-          <Alert tone="warning" title="Password was not changed">
-            {notice}
+        {serverError && (
+          <Alert tone="error" title="Password was not changed">
+            {serverError}
           </Alert>
         )}
 
         <div className="flex justify-end gap-2 border-t border-line-subtle pt-4">
           {isDirty && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => { reset(); setNotice(null); }}>
+            <Button type="button" variant="ghost" size="sm" onClick={() => { reset(); setServerError(null); }}>
               Cancel
             </Button>
           )}

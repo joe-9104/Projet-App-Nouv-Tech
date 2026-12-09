@@ -22,8 +22,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/surface";
 import { ALL_NAV } from "@/config/navigation";
 import { useDocuments } from "@/features/documents/use-documents";
-import { previewConcepts, previewCourses } from "@/mocks/learning";
-import { masteryState } from "@/lib/mastery";
+import { useLearnerModel } from "@/features/analytics/use-learner-model";
 import { cn } from "@/lib/utils";
 
 type GroupName = "Actions" | "Documents" | "Courses" | "Concepts" | "Pages";
@@ -88,6 +87,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const docs = useDocuments();
+  const learner = useLearnerModel("all");
 
   const allEntries = useMemo<Entry[]>(() => {
     const actions: Entry[] = [
@@ -103,14 +103,14 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         keywords: "import pdf file add",
       },
       {
-        id: "demo-workspace",
+        id: "open-workspace",
         group: "Actions",
-        label: "Open Interactive Study Workspace",
-        subtitle: "CS 229 · Backpropagation & Gradient Flow (16-page demo)",
+        label: "Open AI Study Workspace",
+        subtitle: "Select one of your uploaded PDFs to study with citations",
         badge: "Workspace",
         badgeTone: "neutral",
         icon: Sparkles,
-        href: "/workspace/demo-cs229",
+        href: "/workspace",
         keywords: "ai tutor rag chat pdf study",
       },
       {
@@ -147,33 +147,19 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       keywords: "pdf file document",
     }));
 
-    const courses: Entry[] = previewCourses.map((c) => ({
-      id: c.id,
-      group: "Courses",
-      label: `${c.code} — ${c.title}`,
-      subtitle: `${c.masteredConcepts}/${c.conceptCount} concepts mastered · ${c.semester}`,
-      badge: c.mastery !== null ? `${c.mastery}%` : "—",
-      badgeTone: "neutral",
-      icon: GraduationCap,
-      href: `/courses?course=${c.id}`,
-      keywords: `${c.code} ${c.title}`,
-    }));
+    const courses: Entry[] = [];
 
-    const concepts: Entry[] = previewConcepts.map((c) => {
-      const course = previewCourses.find((cr) => cr.id === c.courseId);
-      const state = masteryState(c.accuracy, c.observations);
-      return {
-        id: c.id,
-        group: "Concepts",
-        label: c.name,
-        subtitle: `${course?.code ?? ""} · ${c.observations} observations`,
-        badge: state === "unknown" ? "Unknown" : `${c.accuracy}%`,
-        badgeTone: state === "high" ? "success" : "neutral",
-        icon: Network,
-        href: `/knowledge-map?concept=${c.id}`,
-        keywords: `${c.name} ${course?.code ?? ""} ${state}`,
-      };
-    });
+    const concepts: Entry[] = learner.allConcepts.map((c) => ({
+      id: c.id,
+      group: "Concepts",
+      label: c.name,
+      subtitle: `${c.observations} observations`,
+      badge: c.state === "unknown" ? "Unknown" : `${c.accuracy}%`,
+      badgeTone: c.state === "high" ? "success" : "neutral",
+      icon: Network,
+      href: `/knowledge-map?concept=${c.id}`,
+      keywords: `${c.name} ${c.state}`,
+    }));
 
     const pages: Entry[] = ALL_NAV.map((n) => ({
       id: n.href,
@@ -186,7 +172,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     }));
 
     return [...actions, ...documents, ...courses, ...concepts, ...pages];
-  }, [docs.data]);
+  }, [docs.data, learner.allConcepts]);
 
   const entries = useMemo<Entry[]>(() => {
     const q = query.trim().toLowerCase();

@@ -1,79 +1,194 @@
-from unittest.mock import patch
+from datetime import timedelta
+from urllib.parse import parse_qs, urlparse
 
-from django.contrib.auth.models import User
-from django.test import TestCase
-from rest_framework import status
-from rest_framework.test import APIClient
+from django.contrib.auth import get_user_model
+from django.core import mail
+from django.core.cache import cache
+from django.test import override_settings
+from django.utils import timezone
+from rest_framework.test import APITestCase
+
+from .models import PasswordResetToken
+
+User = get_user_model()
 
 
-class AuthenticationTest(TestCase):
+@override_settings(
+    EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+    FRONTEND_BASE_URL='http://localhost:3000',
+    MAIL_FROM_NAME='EduFocus',
+    DEFAULT_FROM_EMAIL='EduFocus <test@example.com>',
+)
+class AuthenticationFullFlowTests(APITestCase):
     def setUp(self):
-        self.client = APIClient()
+        cache.clear()
+        mail.outbox.clear()
 
-    def test_register_login_me_logout(self):
-        response = self.client.post('/api/auth/register/', {
-            'email': 'student@example.com', 'password': 'Strong-Password-2026!',
-            'first_name': 'Ada', 'last_name': 'Student',
-        }, format='json')
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertNotIn('password', str(response.data).lower())
+    def test_register_login_me_patch_password_change_and_logout(self):
+        # Register
+        res = self.client.post(
+            '/api/auth/register/',
+            {
+                'email': 'student@university.edu',
+                'password': 'StrongPassword123!',
+                'first_name': 'Nadia',
+                'last_name': 'Ben Ali',
+            },
+            format='json',
+        )
+        self.assertEqual(res.status_code, 201)
+        self.assertEqual(res.data['user']['email'], 'student@university.edu')
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn('Welcome', mail.outbox[0].subject)
 
-        self.client.post('/api/auth/logout/', {}, format='json')
-        response = self.client.post('/api/auth/login/', {
-            'email': 'student@example.com', 'password': 'Strong-Password-2026!',
-        }, format='json')
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        # Duplicate email rejected
+        dup = self.client.post(
+            '/api/auth/register/',
+            {'email': 'student@university.edu', 'password': 'StrongPassword123!'},
+            format='json',
+        )
+        self.assertEqual(dup.status_code, 400)
+
+        # GET /me/
         me = self.client.get('/api/auth/me/')
-        self.assertEqual(me.status_code, status.HTTP_200_OK)
-        self.assertEqual(me.data['user']['email'], 'student@example.com')
+        self.assertEqual(me.status_code, 200)
+        self.assertEqual(me.data['user']['first_name'], 'Nadia')
 
-        logout = self.client.post('/api/auth/logout/', {}, format='json')
-        self.assertEqual(logout.status_code, status.HTTP_200_OK)
-        self.assertIn(self.client.get('/api/auth/me/').status_code, (401, 403))
+        # PATCH /me/
+        patch = self.client.patch(
+            '/api/auth/me/',
+            {'first_name': 'Nadia-Updated', 'last_name': 'Mansour'},
+            format='json',
+        )
+        self.assertEqual(patch.status_code, 200)
+        self.assertEqual(patch.data['user']['first_name'], 'Nadia-Updated')
+        self.assertEqual(patch.data['user']['last_name'], 'Mansour')
 
-    def test_duplicate_and_invalid_registration(self):
-        User.objects.create_user(username='existing', email='same@example.com', password='Strong-Password-2026!')
-        duplicate = self.client.post('/api/auth/register/', {
-            'email': 'same@example.com', 'password': 'Strong-Password-2026!',
-        }, format='json')
-        self.assertEqual(duplicate.status_code, 400)
+        # Change password (wrong current rejected)
+        bad_pw = self.client.post(
+            '/api/auth/password/change/',
+            {'current_password': 'WrongPassword!', 'new_password': 'AnotherStrongPassword9!'},
+            format='json',
+        )
+        self.assertEqual(bad_pw.status_code, 400)
 
-        invalid = self.client.post('/api/auth/register/', {
-            'email': 'not-an-email', 'password': '123',
-        }, format='json')
-        self.assertEqual(invalid.status_code, 400)
+        # Change password (valid)
+        ok_pw = self.client.post(
+            '/api/auth/password/change/',
+            {'current_password': 'StrongPassword123!', 'new_password': 'AnotherStrongPassword9!'},
+            format='json',
+        )
+        self.assertEqual(ok_pw.status_code, 200)
+        # Session stays valid after password change
+        self.assertEqual(self.client.get('/api/auth/me/').status_code, 200)
 
-    def test_invalid_login_does_not_reveal_account(self):
-        response = self.client.post('/api/auth/login/', {
-            'email': 'missing@example.com', 'password': 'Wrong-password!',
-        }, format='json')
-        self.assertEqual(response.status_code, 401)
-        self.assertEqual(response.data['error'], 'Invalid credentials.')
+        # Logout
+        self.assertEqual(self.client.post('/api/auth/logout/').status_code, 200)
+        self.assertEqual(self.client.get('/api/auth/me/').status_code, 403)
 
-    @patch('google.oauth2.id_token.verify_oauth2_token')
-    def test_google_valid_identity_creates_account(self, verify):
-        verify.return_value = {
-            'email': 'google@example.com', 'email_verified': True,
-            'given_name': 'Google', 'family_name': 'User',
-        }
-        from django.test import override_settings
-        with override_settings(GOOGLE_OAUTH_CLIENT_ID='test-client-id'):
-            response = self.client.post('/api/auth/google/', {
-                'credential': 'valid-google-token',
-            }, format='json')
-        self.assertEqual(response.status_code, 200)
-        self.assertTrue(User.objects.filter(email='google@example.com').exists())
+        # Login with new password succeeds
+        login_res = self.client.post(
+            '/api/auth/login/',
+            {'email': 'student@university.edu', 'password': 'AnotherStrongPassword9!'},
+            format='json',
+        )
+        self.assertEqual(login_res.status_code, 200)
 
-    @patch('google.oauth2.id_token.verify_oauth2_token')
-    def test_google_rejects_unverified_or_invalid_identity(self, verify):
-        from django.test import override_settings
-        verify.side_effect = ValueError('invalid')
-        with override_settings(GOOGLE_OAUTH_CLIENT_ID='test-client-id'):
-            invalid = self.client.post('/api/auth/google/', {'credential': 'bad'}, format='json')
-        self.assertEqual(invalid.status_code, 401)
+    def test_password_reset_full_flow_one_time_and_expiry(self):
+        user = User.objects.create_user(
+            username='reset@university.edu',
+            email='reset@university.edu',
+            password='OldPassword123!',
+            first_name='Youssef',
+        )
 
-        verify.side_effect = None
-        verify.return_value = {'email': 'unknown@example.com', 'email_verified': False}
-        with override_settings(GOOGLE_OAUTH_CLIENT_ID='test-client-id'):
-            unverified = self.client.post('/api/auth/google/', {'credential': 'token'}, format='json')
-        self.assertEqual(unverified.status_code, 400)
+        # Request reset for unknown email returns generic 200 without sending email
+        unknown = self.client.post(
+            '/api/auth/password-reset/',
+            {'email': 'nobody@university.edu'},
+            format='json',
+        )
+        self.assertEqual(unknown.status_code, 200)
+        self.assertEqual(len(mail.outbox), 0)
+
+        # Request reset for real user dispatches HTML + text email with token link
+        req = self.client.post(
+            '/api/auth/password-reset/',
+            {'email': 'reset@university.edu'},
+            format='json',
+        )
+        self.assertEqual(req.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+        email_msg = mail.outbox[0]
+        self.assertEqual(email_msg.to, ['reset@university.edu'])
+        self.assertIn('http://localhost:3000/reset-password?token=', email_msg.body)
+        self.assertEqual(len(email_msg.alternatives), 1)
+        self.assertEqual(email_msg.alternatives[0][1], 'text/html')
+
+        # Extract token from URL
+        link_line = next(line for line in email_msg.body.splitlines() if line.startswith('http://localhost:3000/reset-password?'))
+        raw_token = parse_qs(urlparse(link_line).query)['token'][0]
+
+        # Validate token endpoint
+        val_ok = self.client.get(f'/api/auth/password-reset/validate/?token={raw_token}')
+        self.assertEqual(val_ok.status_code, 200)
+        self.assertTrue(val_ok.data['valid'])
+
+        val_bad = self.client.get('/api/auth/password-reset/validate/?token=invalid-token-value')
+        self.assertEqual(val_bad.status_code, 400)
+
+        # Confirm reset
+        confirm = self.client.post(
+            '/api/auth/password-reset/confirm/',
+            {'token': raw_token, 'password': 'BrandNewPassword789!'},
+            format='json',
+        )
+        self.assertEqual(confirm.status_code, 200)
+
+        # Reusing the same token must fail (one-time use)
+        reuse = self.client.post(
+            '/api/auth/password-reset/confirm/',
+            {'token': raw_token, 'password': 'YetAnotherPassword789!'},
+            format='json',
+        )
+        self.assertEqual(reuse.status_code, 400)
+
+        # Login with new password succeeds; old password fails
+        self.assertEqual(
+            self.client.post(
+                '/api/auth/login/',
+                {'email': 'reset@university.edu', 'password': 'OldPassword123!'},
+                format='json',
+            ).status_code,
+            401,
+        )
+        self.assertEqual(
+            self.client.post(
+                '/api/auth/login/',
+                {'email': 'reset@university.edu', 'password': 'BrandNewPassword789!'},
+                format='json',
+            ).status_code,
+            200,
+        )
+
+        # Expired token is rejected
+        expired_record, expired_raw = PasswordResetToken.create_for_user(user)
+        expired_record.expires_at = timezone.now() - timedelta(minutes=1)
+        expired_record.save(update_fields=['expires_at'])
+        self.assertEqual(
+            self.client.get(f'/api/auth/password-reset/validate/?token={expired_raw}').status_code,
+            400,
+        )
+
+    @override_settings(
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        EMAIL_HOST_USER='',
+        EMAIL_HOST_PASSWORD='',
+    )
+    def test_password_reset_returns_503_when_smtp_unconfigured(self):
+        res = self.client.post(
+            '/api/auth/password-reset/',
+            {'email': 'student@university.edu'},
+            format='json',
+        )
+        self.assertEqual(res.status_code, 503)

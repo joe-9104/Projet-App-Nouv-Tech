@@ -1,32 +1,17 @@
 "use client";
 
 import { useMemo } from "react";
-import { analyticsApi } from "@/features/analytics/analytics.api";
+import { useQuery } from "@tanstack/react-query";
+import { analyticsApi, type BackendConceptEstimate } from "@/features/analytics/analytics.api";
 import { masteryState } from "@/lib/mastery";
-import {
-  allPreviewConcepts,
-  ATLAS_POSITIONS,
-  ATLAS_REGIONS,
-  ATLAS_VIEWBOX,
-  BRIDGE_NOTES,
-  courseMasteryHistory,
-  courseWeeklyStudy,
-  courseWeeklyTargetHours,
-  enrichedPreviewActivity,
-  previewCourses,
-  type AtlasRegion,
-  type DailyStudyPoint,
-  type EnrichedActivityItem,
-} from "@/mocks/learning-extra";
-import type { Concept, Course, MasteryPoint, MasteryState } from "@/types/learning";
+import type { AtlasRegion, DailyStudyPoint, EnrichedActivityItem } from "@/mocks/learning-extra";
+import type { Concept, ConfidenceLevel, Course, MasteryPoint, MasteryState } from "@/types/learning";
 
 export interface EnrichedConcept extends Concept {
   state: MasteryState;
   courseCode: string;
   courseTitle: string;
-  /** Recent trajectory delta (newest minus oldest sample), null if < 2 samples. */
   delta: number | null;
-  /** Symmetric 1-hop neighbor concept IDs across all courses. */
   neighbors: string[];
 }
 
@@ -49,14 +34,17 @@ export interface KnowledgeDistribution {
   calibrated: number;
 }
 
+const DEFAULT_VIEWBOX = { width: 1000, height: 640 } as const;
+
 export interface LearnerModelSnapshot {
   isPreview: boolean;
+  isLoading: boolean;
+  isError: boolean;
   courses: Course[];
   allConcepts: EnrichedConcept[];
   concepts: EnrichedConcept[];
   conceptById: Map<string, EnrichedConcept>;
   distribution: KnowledgeDistribution;
-  /** Mean accuracy across calibrated concepts ONLY (state !== "unknown"). Null when none calibrated. */
   calibratedAverage: number | null;
   totalObservations: number;
   strongConcepts: EnrichedConcept[];
@@ -68,7 +56,19 @@ export interface LearnerModelSnapshot {
   edges: ConceptEdge[];
   regions: AtlasRegion[];
   positions: Record<string, { x: number; y: number }>;
-  viewBox: typeof ATLAS_VIEWBOX;
+  viewBox: typeof DEFAULT_VIEWBOX;
+}
+
+function mapConfidence(c: BackendConceptEstimate["confidence"]): ConfidenceLevel {
+  if (c === "none") return "insufficient";
+  if (c === "medium") return "moderate";
+  return c;
+}
+
+function formatConceptLabel(code: string): string {
+  return code
+    .replace(/[_-]+/g, " ")
+    .replace(/\b\w/g, (m) => m.toUpperCase());
 }
 
 export function buildEnrichedConcepts(rawConcepts: Concept[], courses: Course[]): {
@@ -78,7 +78,6 @@ export function buildEnrichedConcepts(rawConcepts: Concept[], courses: Course[])
   const courseMap = new Map(courses.map((c) => [c.id, c]));
   const rawIds = new Set(rawConcepts.map((c) => c.id));
 
-  // Build symmetric adjacency map so links work in both directions
   const adjacency = new Map<string, Set<string>>();
   for (const c of rawConcepts) {
     if (!adjacency.has(c.id)) adjacency.set(c.id, new Set());
@@ -94,8 +93,7 @@ export function buildEnrichedConcepts(rawConcepts: Concept[], courses: Course[])
     const course = courseMap.get(c.courseId);
     const state = masteryState(c.accuracy, c.observations);
     const safeAccuracy = state === "unknown" ? null : c.accuracy;
-    const delta =
-      c.recent.length >= 2 ? c.recent[c.recent.length - 1] - c.recent[0] : null;
+    const delta = c.recent.length >= 2 ? c.recent[c.recent.length - 1] - c.recent[0] : null;
 
     return {
       ...c,
@@ -122,15 +120,13 @@ export function buildEnrichedConcepts(rawConcepts: Concept[], courses: Course[])
       seenEdges.add(edgeKey);
       const first = conceptMap.get(a)!;
       const second = conceptMap.get(b)!;
-      const crossCourse = first.courseId !== second.courseId;
       edges.push({
         id: edgeKey,
         source: a,
         target: b,
         sourceCourseId: first.courseId,
         targetCourseId: second.courseId,
-        crossCourse,
-        bridgeNote: BRIDGE_NOTES[edgeKey],
+        crossCourse: first.courseId !== second.courseId,
       });
     }
   }
@@ -140,13 +136,50 @@ export function buildEnrichedConcepts(rawConcepts: Concept[], courses: Course[])
 
 /**
  * Primary hook for Learning Analytics & Knowledge Map.
- * Ready for backend swap once `analyticsApi.available` turns true.
+ * Fetches real concept mastery estimates from Django GET /api/learning/profile/.
+ * Never injects hardcoded or mock learner metrics.
  */
 export function useLearnerModel(courseFilter = "all"): LearnerModelSnapshot {
+  const query = useQuery({
+    queryKey: ["learning", "profile"],
+    queryFn: analyticsApi.profile,
+    staleTime: 30_000,
+    retry: false,
+  });
+
   return useMemo(() => {
-    const isPreview = !analyticsApi.available;
-    const courses = previewCourses;
-    const { concepts: allConcepts, edges } = buildEnrichedConcepts(allPreviewConcepts, courses);
+    const backendConcepts = query.data?.concepts ?? [];
+
+    const rawConcepts: Concept[] = backendConcepts.map((item) => ({
+      id: item.concept_code,
+      name: formatConceptLabel(item.concept_code),
+      courseId: "general",
+      accuracy: item.mastery !== null ? Math.round(item.mastery * 100) : null,
+      observations: item.observations,
+      confidence: mapConfidence(item.confidence),
+      related: [],
+      recent: [],
+      lastPracticed: null,
+    }));
+
+    const courses: Course[] =
+      rawConcepts.length > 0
+        ? [
+            {
+              id: "general",
+              code: "ALL",
+              title: "Tracked Concepts",
+              semester: "",
+              documentCount: 0,
+              conceptCount: rawConcepts.length,
+              masteredConcepts: rawConcepts.filter((c) => masteryState(c.accuracy, c.observations) === "high").length,
+              mastery: null,
+              lastActivity: "",
+            },
+          ]
+        : [];
+
+    const { concepts: allConcepts, edges } = buildEnrichedConcepts(rawConcepts, courses);
     const conceptById = new Map(allConcepts.map((c) => [c.id, c]));
 
     const concepts =
@@ -169,7 +202,6 @@ export function useLearnerModel(courseFilter = "all"): LearnerModelSnapshot {
     for (const c of concepts) {
       distribution[c.state] += 1;
       totalObservations += c.observations;
-      // CRITICAL EPISTEMIC RULE: Unknown (< 3 obs) is NEVER counted as 0%
       if (c.state !== "unknown" && c.accuracy !== null) {
         distribution.calibrated += 1;
         accuracySum += c.accuracy;
@@ -177,9 +209,7 @@ export function useLearnerModel(courseFilter = "all"): LearnerModelSnapshot {
     }
 
     const calibratedAverage =
-      distribution.calibrated > 0
-        ? Math.round(accuracySum / distribution.calibrated)
-        : null;
+      distribution.calibrated > 0 ? Math.round(accuracySum / distribution.calibrated) : null;
 
     const strongConcepts = concepts
       .filter((c) => c.state === "high" && c.accuracy !== null)
@@ -189,17 +219,21 @@ export function useLearnerModel(courseFilter = "all"): LearnerModelSnapshot {
       .filter((c) => (c.state === "low" || c.state === "developing") && c.accuracy !== null)
       .sort((a, b) => (a.accuracy ?? 100) - (b.accuracy ?? 100) || b.observations - a.observations);
 
-    const history = courseMasteryHistory[courseFilter] ?? courseMasteryHistory.all;
-    const weeklyStudy = courseWeeklyStudy[courseFilter] ?? courseWeeklyStudy.all;
-    const weeklyTargetHours = courseWeeklyTargetHours[courseFilter] ?? courseWeeklyTargetHours.all;
-
-    const activity =
-      courseFilter === "all"
-        ? enrichedPreviewActivity
-        : enrichedPreviewActivity.filter((a) => a.courseId === courseFilter);
+    // Deterministic radial positions for real concepts in the knowledge atlas
+    const positions: Record<string, { x: number; y: number }> = {};
+    allConcepts.forEach((c, idx) => {
+      const angle = (idx / Math.max(1, allConcepts.length)) * Math.PI * 2;
+      const radius = 160 + (idx % 3) * 55;
+      positions[c.id] = {
+        x: Math.round(500 + Math.cos(angle) * radius),
+        y: Math.round(320 + Math.sin(angle) * radius * 0.72),
+      };
+    });
 
     return {
-      isPreview,
+      isPreview: false,
+      isLoading: query.isLoading,
+      isError: query.isError,
       courses,
       allConcepts,
       concepts,
@@ -209,14 +243,14 @@ export function useLearnerModel(courseFilter = "all"): LearnerModelSnapshot {
       totalObservations,
       strongConcepts,
       weakConcepts,
-      history,
-      weeklyStudy,
-      weeklyTargetHours,
-      activity,
+      history: [],
+      weeklyStudy: [],
+      weeklyTargetHours: 8,
+      activity: [],
       edges,
-      regions: ATLAS_REGIONS,
-      positions: ATLAS_POSITIONS,
-      viewBox: ATLAS_VIEWBOX,
+      regions: [],
+      positions,
+      viewBox: DEFAULT_VIEWBOX,
     };
-  }, [courseFilter]);
+  }, [query.data, query.isLoading, query.isError, courseFilter]);
 }

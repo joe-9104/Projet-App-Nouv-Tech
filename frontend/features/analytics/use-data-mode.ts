@@ -2,19 +2,13 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-export type LearnerDataMode = "preview" | "zero-history";
+export type LearnerDataMode = "zero-history" | "preview";
 
 const STORAGE_KEY = "athenia.learnerDataMode.v1";
 const EVENT = "athenia:data-mode-change";
 
 function readMode(): LearnerDataMode {
-  if (typeof window === "undefined") return "preview";
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw === "zero-history" ? "zero-history" : "preview";
-  } catch {
-    return "preview";
-  }
+  return "zero-history";
 }
 
 function subscribe(cb: () => void) {
@@ -29,12 +23,11 @@ function subscribe(cb: () => void) {
 }
 
 /**
- * Lets students and evaluators switch cleanly between:
- *  - "zero-history": honest new-student state with 0 completed evaluations (no fake scores/streaks)
- *  - "preview": clearly badged sample learner fixtures until System B & C APIs land
+ * Production data mode: authenticated views always display real backend data
+ * (or honest empty states when the user has no recorded activity yet).
  */
 export function useLearnerDataMode() {
-  const mode = useSyncExternalStore<LearnerDataMode>(subscribe, readMode, () => "preview");
+  const mode = useSyncExternalStore<LearnerDataMode>(subscribe, readMode, () => "zero-history");
 
   const setMode = useCallback((next: LearnerDataMode) => {
     try {
@@ -47,8 +40,7 @@ export function useLearnerDataMode() {
 
   return {
     mode,
-    isZeroHistory: mode === "zero-history",
+    isZeroHistory: true,
     setMode,
   };
 }
-

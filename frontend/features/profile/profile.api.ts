@@ -1,4 +1,5 @@
-import { NotIntegratedError } from "@/lib/api/errors";
+import { api } from "@/lib/api/client";
+import type { User, UserResponse } from "@/types/api";
 
 export interface UpdateProfileInput {
   first_name: string;
@@ -11,23 +12,16 @@ export interface ChangePasswordInput {
   new_password: string;
 }
 
-/**
- * INTEGRATION PLACEHOLDER — Account Profile Mutation & Password Change.
- * The Django backend exposes read-only `GET /api/auth/me/`.
- * Required endpoints:
- *   PATCH /api/auth/me/             { first_name?, last_name?, email? } -> { user }
- *   POST  /api/auth/password/change/ { current_password, new_password } -> { detail }
- */
 export const profileApi = {
-  updateAvailable: false as const,
-  passwordChangeAvailable: false as const,
+  updateAvailable: true as const,
+  passwordChangeAvailable: true as const,
 
-  async updateMe(_input: UpdateProfileInput): Promise<never> {
-    throw new NotIntegratedError("Account profile editing", "PATCH /api/auth/me/");
+  async updateMe(input: UpdateProfileInput): Promise<User> {
+    const res = await api.patch<UserResponse>("/auth/me/", input);
+    return res.user;
   },
 
-  async changePassword(_input: ChangePasswordInput): Promise<never> {
-    throw new NotIntegratedError("Password change", "POST /api/auth/password/change/");
+  async changePassword(input: ChangePasswordInput): Promise<{ detail: string }> {
+    return api.post<{ detail: string }>("/auth/password/change/", input);
   },
 };
-

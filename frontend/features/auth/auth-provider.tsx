@@ -74,9 +74,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout: async () => {
         try {
           await authApi.logout();
+        } catch {
+          // Proceed with local cleanup and redirect even if the session was already invalidated
         } finally {
+          await qc.cancelQueries();
           qc.clear();
           qc.setQueryData(ME_KEY, null);
+          try {
+            window.sessionStorage.removeItem("athenia.quiz.activeSession.v1");
+            window.localStorage.removeItem("athenia.quiz.completedAttempts.v1");
+            window.localStorage.removeItem("athenia.quiz.studyPlanConcepts.v1");
+          } catch {
+            // ignore storage errors
+          }
+          if (typeof window !== "undefined") {
+            window.location.replace("/login");
+          }
         }
       },
       refetch: () => void query.refetch(),

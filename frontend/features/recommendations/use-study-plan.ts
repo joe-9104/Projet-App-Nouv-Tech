@@ -1,19 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { buildEnrichedConcepts, type EnrichedConcept } from "@/features/analytics/use-learner-model";
-import { recommendationsApi } from "@/features/recommendations/recommendations.api";
+import { useQuery } from "@tanstack/react-query";
+import { recommendationsApi, type BackendRecommendation } from "@/features/recommendations/recommendations.api";
 import { MIN_OBSERVATIONS } from "@/lib/mastery";
-import {
-  allPreviewConcepts,
-  allPreviewRecommendations,
-  previewCompletedThisWeek,
-  previewCourses,
-  previewMasteryGapTargets,
-  previewWeeklyObjectives,
-  RECOMMENDATION_TARGET_MASTERY,
-  type MasteryGapTarget,
-} from "@/mocks/learning-extra";
+import type { MasteryGapTarget } from "@/mocks/learning-extra";
 import type { Course, MasteryState, Priority, Recommendation } from "@/types/learning";
 
 const STORAGE_KEY = "athenia:study-plan:v1";
@@ -163,9 +154,36 @@ const PRIORITY_WEIGHT: Record<StudyPlanItem["priority"], number> = {
   custom: 3,
 };
 
+function mapBackendPriority(action: BackendRecommendation["action"]): Priority {
+  if (action === "revision") return "high";
+  if (action === "practice" || action === "advance") return "medium";
+  return "diagnostic";
+}
+
+function mapBackendAction(action: BackendRecommendation["action"]): Recommendation["action"] {
+  if (action === "revision") return "workspace";
+  if (action === "practice" || action === "advance") return "quiz";
+  return "diagnostic";
+}
+
+function mapBackendMasteryState(rec: BackendRecommendation): MasteryState {
+  if (rec.mastery === null || rec.confidence === "none" || rec.confidence === "low") return "unknown";
+  const pct = Math.round(rec.mastery * 100);
+  if (pct >= 75) return "high";
+  if (pct >= 50) return "developing";
+  return "low";
+}
+
 export function useStudyPlan() {
   const [persisted, setPersisted] = useState<PersistedStudyPlanState>(DEFAULT_PERSISTED);
   const [hydrated, setHydrated] = useState(false);
+
+  const query = useQuery({
+    queryKey: ["learning", "recommendations"],
+    queryFn: recommendationsApi.list,
+    staleTime: 30_000,
+    retry: false,
+  });
 
   useEffect(() => {
     setPersisted(readPersistedState());
@@ -179,7 +197,7 @@ export function useStudyPlan() {
         try {
           window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
         } catch {
-          // Ignore storage quota errors in restricted browsing modes
+          // ignore storage errors
         }
         return next;
       });
@@ -286,37 +304,36 @@ export function useStudyPlan() {
   }, []);
 
   const computed = useMemo(() => {
-    const isPreview = !recommendationsApi.available;
-    const courses: Course[] = previewCourses;
-    const courseMap = new Map(courses.map((c) => [c.id, c]));
-    const { concepts } = buildEnrichedConcepts(allPreviewConcepts, courses);
-    const conceptMap = new Map<string, EnrichedConcept>(concepts.map((c) => [c.id, c]));
+    const backendRecs = query.data?.recommendations ?? [];
+    const courses: Course[] = [];
 
-    const systemItems: StudyPlanItem[] = allPreviewRecommendations.map((rec) => {
-      const course = courseMap.get(rec.courseId);
-      const concept = conceptMap.get(rec.conceptId);
-      const state: MasteryState = concept?.state ?? "unknown";
-      const completedAt = persisted.completedAtById[rec.id] ?? null;
-      const snoozedLabel = persisted.snoozedById[rec.id] ?? null;
+    const systemItems: StudyPlanItem[] = backendRecs.map((rec, idx) => {
+      const id = rec.concept_code ? `rec-${rec.concept_code}-${rec.action}` : `rec-global-${idx}`;
+      const completedAt = persisted.completedAtById[id] ?? null;
+      const snoozedLabel = persisted.snoozedById[id] ?? null;
+      const label = rec.concept_code
+        ? rec.concept_code.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase())
+        : "Diagnostic Assessment";
+      const masteryPct = rec.mastery !== null ? Math.round(rec.mastery * 100) : null;
 
       return {
-        id: rec.id,
-        priority: rec.priority,
-        courseId: rec.courseId,
-        courseCode: course?.code ?? rec.courseId.toUpperCase(),
-        courseTitle: course?.title ?? rec.courseId,
-        conceptId: rec.conceptId,
-        conceptName: concept?.name ?? null,
-        title: rec.title,
+        id,
+        priority: mapBackendPriority(rec.action),
+        courseId: "general",
+        courseCode: rec.concept_code ? rec.concept_code.toUpperCase() : "START",
+        courseTitle: label,
+        conceptId: rec.concept_code,
+        conceptName: rec.concept_code ? label : null,
+        title: rec.concept_code ? `${rec.action.replace(/_/g, " ")} · ${label}` : "Initial Diagnostic Quiz",
         reason: rec.reason,
-        objective: rec.objective,
-        minutes: rec.minutes,
-        action: rec.action,
-        currentMastery: state === "unknown" ? null : (concept?.accuracy ?? null),
-        targetMastery: RECOMMENDATION_TARGET_MASTERY[rec.id] ?? 75,
-        observations: concept?.observations ?? 0,
+        objective: rec.action === "revision" ? "Review course notes and retake a targeted quiz" : "Collect verified observations",
+        minutes: rec.action === "revision" ? 25 : 15,
+        action: mapBackendAction(rec.action),
+        currentMastery: masteryPct,
+        targetMastery: rec.mastery !== null ? 75 : null,
+        observations: 0,
         requiredObservations: MIN_OBSERVATIONS,
-        masteryState: state,
+        masteryState: mapBackendMasteryState(rec),
         completed: Boolean(completedAt),
         completedAt,
         snoozed: Boolean(snoozedLabel),
@@ -326,20 +343,18 @@ export function useStudyPlan() {
     });
 
     const customItems: StudyPlanItem[] = persisted.customBlocks.map((b) => {
-      const course = courseMap.get(b.courseId);
       const completedAt = persisted.completedAtById[b.id] ?? null;
       const snoozedLabel = persisted.snoozedById[b.id] ?? null;
-
       return {
         id: b.id,
         priority: "custom",
         courseId: b.courseId,
-        courseCode: course?.code ?? b.courseId.toUpperCase(),
-        courseTitle: course?.title ?? b.courseId,
+        courseCode: b.courseId.toUpperCase(),
+        courseTitle: b.courseId,
         conceptId: null,
         conceptName: null,
         title: b.title,
-        reason: `Scheduled by you for ${b.daySlot} · Saved locally on this device.`,
+        reason: `Scheduled by you for ${b.daySlot} · Saved on this device.`,
         objective: b.objective,
         minutes: b.minutes,
         action: b.action,
@@ -372,35 +387,27 @@ export function useStudyPlan() {
     ).length;
     const diagnosticCount = upcomingItems.filter((i) => i.priority === "diagnostic").length;
 
-    const objectives: WeeklyObjectiveItem[] = previewWeeklyObjectives.map((o) => ({
-      ...o,
-      done: persisted.objectiveDoneById[o.id] ?? o.done,
-    }));
-
-    const localCompletedEntries: CompletedWeekEntry[] = items
+    const objectives: WeeklyObjectiveItem[] = [];
+    const completedThisWeek: CompletedWeekEntry[] = items
       .filter((i) => i.completed)
       .map((i) => ({
         id: `done-${i.id}`,
         title: i.title,
-        detail: `${i.courseCode} · ${i.minutes} min · Saved on device`,
+        detail: `${i.courseCode} · ${i.minutes} min`,
         isLocal: true,
       }));
 
-    const completedThisWeek: CompletedWeekEntry[] = [
-      ...localCompletedEntries,
-      ...previewCompletedThisWeek,
-    ];
-
-    const gapTargets: MasteryGapTarget[] = previewMasteryGapTargets;
+    const gapTargets: MasteryGapTarget[] = [];
 
     const hasLocalChanges =
       Object.keys(persisted.completedAtById).length > 0 ||
       Object.keys(persisted.snoozedById).length > 0 ||
-      persisted.customBlocks.length > 0 ||
-      Object.values(persisted.objectiveDoneById).some(Boolean);
+      persisted.customBlocks.length > 0;
 
     return {
-      isPreview,
+      isPreview: false,
+      isLoading: query.isLoading,
+      isError: query.isError,
       hydrated,
       hasLocalChanges,
       courses,
@@ -414,7 +421,7 @@ export function useStudyPlan() {
       gapTargets,
       completedThisWeek,
     };
-  }, [persisted, hydrated]);
+  }, [query.data, query.isLoading, query.isError, persisted, hydrated]);
 
   return {
     ...computed,

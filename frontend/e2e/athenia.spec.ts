@@ -83,13 +83,21 @@ test.describe("Athenia Public & Auth Flows", () => {
     await expect(page.getByText(/Enter your first name/i)).toBeVisible();
     await expect(page.getByText(/Enter your last name/i)).toBeVisible();
 
+    await page.route("**/api/auth/password-reset/", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ detail: "If an account exists for that email address, a password recovery link has been sent." }),
+      });
+    });
+
     await page.goto("/forgot-password");
     await page.getByLabel(/Account email/i).fill("clara@university.edu");
-    await page.getByRole("button", { name: /Request recovery link/i }).click();
-    await expect(page.getByText(/Email dispatch not yet connected/i)).toBeVisible();
+    await page.getByRole("button", { name: /Send recovery link/i }).click();
+    await expect(page.getByText(/Check your inbox/i)).toBeVisible();
 
     await page.goto("/reset-password");
-    await expect(page.getByText(/Missing or invalid recovery token/i)).toBeVisible();
+    await expect(page.getByText(/Invalid or expired recovery link/i)).toBeVisible();
   });
 
   test("Auth inputs, password visibility toggle, loading state, reduced motion, and mobile layout behave cleanly", async ({ page }) => {
@@ -153,6 +161,22 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ detail: "Logged out." }) });
     });
 
+    await page.route("**/api/learning/profile/", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ concepts: [] }) });
+    });
+
+    await page.route("**/api/learning/recommendations/", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ recommendations: [] }) });
+    });
+
+    await page.route("**/api/quizzes/history/", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) });
+    });
+
+    await page.route("**/api/quizzes/", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) });
+    });
+
     await page.route("**/api/documents/**", async (route) => {
       const url = route.request().url();
       if (url.includes("/search/")) {
@@ -210,12 +234,10 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
 
     await page.goto("/quizzes/history");
     await expect(page.getByRole("heading", { name: /Evaluation History/i })).toBeVisible();
-    await page.getByRole("button", { name: /View correction/i }).first().click();
-    await expect(page.getByRole("dialog")).toContainText(/System B/i);
-    await page.keyboard.press("Escape");
+    await expect(page.getByText(/Start your first diagnostic quiz/i)).toBeVisible();
 
     await page.goto("/quizzes/results");
-    await expect(page.getByText(/80%|Overall/i).first()).toBeVisible();
+    await expect(page.getByText(/No completed quiz results yet/i)).toBeVisible();
 
     await page.goto("/analytics");
     await expect(page.getByRole("heading", { name: /Learning Analytics/i })).toBeVisible();
@@ -230,7 +252,7 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     await expect(page.getByRole("heading", { name: /Minerva & Study Milestones/i })).toBeVisible();
 
     await page.goto("/notifications");
-    await expect(page.getByRole("heading", { name: /Notifications/i })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "Notifications" })).toBeVisible();
 
     await page.goto("/profile");
     await expect(page.getByRole("heading", { level: 1, name: "Profile" })).toBeVisible();
@@ -248,7 +270,6 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
 
     await page.setViewportSize({ width: 1280, height: 850 });
     await page.goto("/gamification");
-    await page.getByRole("button", { name: /Zero-history state/i }).click();
     await expect(page.getByText(/Hatchling Scribe/i).first()).toBeVisible();
 
     await page.goto("/analytics");

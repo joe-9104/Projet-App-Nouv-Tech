@@ -1,19 +1,29 @@
+import logging
+from urllib.parse import urlencode
+
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.middleware.csrf import get_token
 from django.utils.crypto import get_random_string
 from rest_framework import permissions, status
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
+from .emails import EmailNotConfiguredError, is_email_configured, send_password_reset_email, send_welcome_email_if_configured
+from .models import PasswordResetToken
 from .serializers import (
+    ChangePasswordSerializer,
     GoogleLoginSerializer,
     LoginSerializer,
+    PasswordResetConfirmSerializer,
+    PasswordResetRequestSerializer,
     RegisterSerializer,
+    UpdateMeSerializer,
     UserSerializer,
 )
 
-
+logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
@@ -32,6 +42,8 @@ class CsrfView(APIView):
 class RegisterView(APIView):
     permission_classes = [permissions.AllowAny]
     authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_register'
 
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
@@ -39,12 +51,15 @@ class RegisterView(APIView):
             return Response({'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
         user = serializer.save()
         login(request, user)
+        send_welcome_email_if_configured(user)
         return Response({'user': user_payload(user)}, status=status.HTTP_201_CREATED)
 
 
 class LoginView(APIView):
     permission_classes = [permissions.AllowAny]
     authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_login'
 
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
@@ -69,6 +84,117 @@ class LogoutView(APIView):
 class MeView(APIView):
     def get(self, request):
         return Response({'user': user_payload(request.user)})
+
+    def patch(self, request):
+        serializer = UpdateMeSerializer(data=request.data, context={'user': request.user})
+        if not serializer.is_valid():
+            return Response({'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        data = serializer.validated_data
+        update_fields = []
+        if 'first_name' in data:
+            request.user.first_name = data['first_name'].strip()
+            update_fields.append('first_name')
+        if 'last_name' in data:
+            request.user.last_name = data['last_name'].strip()
+            update_fields.append('last_name')
+        if 'email' in data:
+            request.user.email = data['email']
+            update_fields.append('email')
+        if update_fields:
+            request.user.save(update_fields=update_fields)
+        return Response({'user': user_payload(request.user)})
+
+
+class ChangePasswordView(APIView):
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={'user': request.user})
+        if not serializer.is_valid():
+            return Response({'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+        request.user.set_password(serializer.validated_data['new_password'])
+        request.user.save(update_fields=['password'])
+        update_session_auth_hash(request, request.user)
+        return Response({'detail': 'Password updated successfully.'})
+
+
+class PasswordResetRequestView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_password_reset'
+
+    def post(self, request):
+        serializer = PasswordResetRequestSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not is_email_configured():
+            return Response(
+                {'error': 'Email delivery is not configured on the server. Please configure Gmail SMTP credentials.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        email = serializer.validated_data['email'].strip().lower()
+        user = User.objects.filter(email__iexact=email, is_active=True).first()
+        if user is not None:
+            expiry_minutes = getattr(settings, 'PASSWORD_RESET_TOKEN_EXPIRY_MINUTES', 30)
+            _, raw_token = PasswordResetToken.create_for_user(user, expiry_minutes=expiry_minutes)
+            frontend_url = getattr(settings, 'FRONTEND_BASE_URL', 'http://localhost:3000').rstrip('/')
+            reset_url = f'{frontend_url}/reset-password?{urlencode({"token": raw_token})}'
+            try:
+                send_password_reset_email(user, reset_url, expiry_minutes)
+            except EmailNotConfiguredError as exc:
+                return Response({'error': str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            except Exception:
+                logger.exception('Failed to dispatch password reset email via SMTP.')
+                return Response(
+                    {'error': 'Could not send the password reset email right now. Please try again later.'},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+        return Response(
+            {'detail': 'If an account exists for that email address, a password recovery link has been sent.'},
+            status=status.HTTP_200_OK,
+        )
+
+
+class PasswordResetValidateView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def get(self, request):
+        raw_token = request.query_params.get('token', '')
+        record = PasswordResetToken.get_valid(raw_token)
+        if record is None:
+            return Response(
+                {'valid': False, 'error': 'This password reset link is invalid or has expired.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        return Response({'valid': True}, status=status.HTTP_200_OK)
+
+
+class PasswordResetConfirmView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'auth_password_confirm'
+
+    def post(self, request):
+        serializer = PasswordResetConfirmSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response({'errors': serializer.errors}, status=status.HTTP_400_BAD_REQUEST)
+
+        record = PasswordResetToken.get_valid(serializer.validated_data['token'])
+        if record is None:
+            return Response(
+                {'error': 'This password reset link is invalid or has expired.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        user = record.user
+        user.set_password(serializer.validated_data['password'])
+        user.save(update_fields=['password'])
+        record.mark_used()
+        return Response({'detail': 'Your password has been reset. You can now sign in.'}, status=status.HTTP_200_OK)
 
 
 class GoogleLoginView(APIView):

@@ -2,40 +2,47 @@
 
 import Link from "next/link";
 import { ArrowRight, BrainCircuit, History, Info, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
-import { useLearnerDataMode } from "@/features/analytics/use-data-mode";
-import { PreviewBadge } from "@/components/preview";
+import { useLearnerModel } from "@/features/analytics/use-learner-model";
+import { useEvaluationHistory } from "@/features/quizzes/use-evaluation-history";
 import { MasteryBadge, ConfidenceMeter } from "@/components/analytics/mastery-badges";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Surface, SectionHeader } from "@/components/ui/surface";
-import { previewActivity, previewConcepts, previewCourses } from "@/mocks/learning";
-import { masteryState } from "@/lib/mastery";
 import { timeAgo } from "@/lib/utils";
 
 export function PedagogicalProfileSection() {
-  const { isZeroHistory } = useLearnerDataMode();
+  const model = useLearnerModel("all");
+  const history = useEvaluationHistory();
 
-  const calibrated = previewConcepts.filter((c) => masteryState(c.accuracy, c.observations) !== "unknown");
-  const estimatedMastery =
-    calibrated.length > 0
-      ? Math.round((calibrated.reduce((sum, c) => sum + (c.accuracy ?? 0), 0) / calibrated.length) * 10) / 10
-      : null;
-  const strongConcepts = calibrated
-    .filter((c) => masteryState(c.accuracy, c.observations) === "high")
-    .sort((a, b) => (b.accuracy ?? 0) - (a.accuracy ?? 0))
-    .slice(0, 4);
-  const weakConcepts = calibrated
-    .filter((c) => masteryState(c.accuracy, c.observations) === "low" || masteryState(c.accuracy, c.observations) === "developing")
-    .sort((a, b) => (a.accuracy ?? 0) - (b.accuracy ?? 0))
-    .slice(0, 4);
-  const latestActivity = previewActivity[0];
+  const hasData = history.summary.totalEvaluations > 0 || model.allConcepts.length > 0;
+  const strongConcepts = model.strongConcepts.slice(0, 4);
+  const weakConcepts = model.weakConcepts.slice(0, 4);
+  const latestEval = history.records[0] ?? null;
 
-  if (isZeroHistory) {
+  if (model.isLoading || history.isLoading) {
+    return (
+      <Surface className="p-6">
+        <div className="space-y-3">
+          <div className="skeleton h-4 w-44 rounded" />
+          <div className="skeleton h-6 w-72 rounded" />
+          <div className="mt-4 grid gap-3 sm:grid-cols-4">
+            <div className="skeleton h-20 rounded-xl" />
+            <div className="skeleton h-20 rounded-xl" />
+            <div className="skeleton h-20 rounded-xl" />
+            <div className="skeleton h-20 rounded-xl" />
+          </div>
+        </div>
+      </Surface>
+    );
+  }
+
+  if (!hasData) {
     return (
       <Surface className="p-6">
         <SectionHeader
           eyebrow="System C · Pedagogical Profile"
           title="Learning profile & estimated mastery"
-          description="Your personal academic model builds automatically as you complete evaluations."
+          description="Your personal academic model builds automatically from your real completed evaluations."
           action={
             <Button asChild variant="secondary" size="xs">
               <Link href="/quizzes/history">
@@ -82,10 +89,10 @@ export function PedagogicalProfileSection() {
         title={
           <span className="inline-flex items-center gap-2">
             Learning profile &amp; estimated mastery
-            <PreviewBadge feature="analytics" />
+            <Badge tone="success">Live</Badge>
           </span>
         }
-        description="Summary of completed evaluations, calibrated concept mastery, strengths, and priority revision areas."
+        description="Summary of your completed evaluations, calibrated concept mastery, strengths, and priority revision areas."
         action={
           <div className="flex flex-wrap gap-2">
             <Button asChild variant="secondary" size="xs">
@@ -104,20 +111,23 @@ export function PedagogicalProfileSection() {
         }
       />
 
-      {/* Compact pedagogical metrics ribbon */}
       <div className="mt-5 grid divide-y divide-line rounded-xl border border-line bg-canvas/55 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
         <div className="p-4">
           <p className="text-xs text-fg-2">Completed evaluations</p>
-          <p className="mt-1 font-mono text-2xl font-semibold tabular text-fg">12</p>
-          <p className="mt-0.5 text-[11px] text-fg-3">Recent avg 82%</p>
+          <p className="mt-1 font-mono text-2xl font-semibold tabular text-fg">
+            {history.summary.totalEvaluations}
+          </p>
+          <p className="mt-0.5 text-[11px] text-fg-3">
+            {history.summary.averageScore !== null ? `Avg ${history.summary.averageScore}%` : "No scores yet"}
+          </p>
         </div>
         <div className="p-4">
           <p className="text-xs text-fg-2">Estimated mastery</p>
           <p className="mt-1 font-mono text-2xl font-semibold tabular text-fg">
-            {estimatedMastery !== null ? `${estimatedMastery.toFixed(1)}%` : "—"}
+            {model.calibratedAverage !== null ? `${model.calibratedAverage}%` : "—"}
           </p>
           <p className="mt-0.5 text-[11px] text-fg-3">
-            Across {calibrated.length}/{previewConcepts.length} calibrated
+            Across {model.distribution.calibrated}/{model.distribution.total} calibrated
           </p>
         </div>
         <div className="p-4">
@@ -126,72 +136,72 @@ export function PedagogicalProfileSection() {
           <p className="mt-0.5 text-[11px] text-fg-3">≥ 80% accuracy</p>
         </div>
         <div className="p-4">
-          <p className="text-xs text-fg-2">Latest activity</p>
-          <p className="mt-1 truncate text-sm font-semibold text-fg">{latestActivity.title}</p>
-          <p className="mt-0.5 font-mono text-[11px] text-fg-3">{timeAgo(latestActivity.when)}</p>
+          <p className="text-xs text-fg-2">Latest evaluation</p>
+          <p className="mt-1 truncate text-sm font-semibold text-fg">
+            {latestEval ? latestEval.title : "None yet"}
+          </p>
+          <p className="mt-0.5 font-mono text-[11px] text-fg-3">
+            {latestEval ? timeAgo(latestEval.completedAt) : "—"}
+          </p>
         </div>
       </div>
 
-      {/* Strong vs. Needs Improvement split */}
-      <div className="mt-5 grid gap-5 md:grid-cols-2">
-        <div className="rounded-xl border border-line-subtle bg-surface p-4">
-          <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success">
-            <TrendingUp className="size-3.5" aria-hidden />
-            Strong concepts
-          </p>
-          <div className="divide-y divide-line-subtle">
-            {strongConcepts.map((c) => {
-              const course = previewCourses.find((cr) => cr.id === c.courseId);
-              const state = masteryState(c.accuracy, c.observations);
-              return (
-                <div key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-fg">{c.name}</p>
-                    <div className="mt-0.5 flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-fg-3">{course?.code}</span>
-                      <ConfidenceMeter level={c.confidence} className="text-[11px]" />
+      {(strongConcepts.length > 0 || weakConcepts.length > 0) && (
+        <div className="mt-5 grid gap-5 md:grid-cols-2">
+          <div className="rounded-xl border border-line-subtle bg-surface p-4">
+            <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-success">
+              <TrendingUp className="size-3.5" aria-hidden />
+              Strong concepts
+            </p>
+            {strongConcepts.length === 0 ? (
+              <p className="text-xs text-fg-3">No concepts have reached high mastery yet.</p>
+            ) : (
+              <div className="divide-y divide-line-subtle">
+                {strongConcepts.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-fg">{c.name}</p>
+                      <div className="mt-0.5 flex items-center gap-2">
+                        <ConfidenceMeter level={c.confidence} className="text-[11px]" />
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-xs font-semibold tabular text-fg">{c.accuracy}%</span>
+                      <MasteryBadge state={c.state} />
                     </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-mono text-xs font-semibold tabular text-fg">{c.accuracy}%</span>
-                    <MasteryBadge state={state} />
-                  </div>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            )}
           </div>
-        </div>
 
-        <div className="rounded-xl border border-line-subtle bg-surface p-4">
-          <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-danger-ink">
-            <TrendingDown className="size-3.5" aria-hidden />
-            Concepts requiring improvement
-          </p>
-          <div className="divide-y divide-line-subtle">
-            {weakConcepts.map((c) => {
-              const course = previewCourses.find((cr) => cr.id === c.courseId);
-              const state = masteryState(c.accuracy, c.observations);
-              return (
-                <div key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <p className="truncate text-[13px] font-medium text-fg">{c.name}</p>
-                    <div className="mt-0.5 flex items-center gap-2">
-                      <span className="font-mono text-[11px] text-fg-3">{course?.code}</span>
+          <div className="rounded-xl border border-line-subtle bg-surface p-4">
+            <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-danger-ink">
+              <TrendingDown className="size-3.5" aria-hidden />
+              Concepts requiring improvement
+            </p>
+            {weakConcepts.length === 0 ? (
+              <p className="text-xs text-fg-3">No weak concepts identified yet.</p>
+            ) : (
+              <div className="divide-y divide-line-subtle">
+                {weakConcepts.map((c) => (
+                  <div key={c.id} className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-medium text-fg">{c.name}</p>
                       <span className="font-mono text-[11px] text-fg-3">{c.observations} obs</span>
                     </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-mono text-xs font-semibold tabular text-fg">{c.accuracy}%</span>
+                      <MasteryBadge state={c.state} />
+                    </div>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <span className="font-mono text-xs font-semibold tabular text-fg">{c.accuracy}%</span>
-                    <MasteryBadge state={state} />
-                  </div>
-                </div>
-              );
-            })}
+                ))}
+              </div>
+            )}
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Mandatory PFA epistemic qualification */}
       <div className="mt-4 flex items-start gap-2 rounded-lg border border-line-subtle bg-canvas px-3.5 py-2.5 text-xs leading-5 text-fg-2">
         <Info className="mt-0.5 size-3.5 shrink-0 text-gold-ink" aria-hidden />
         <span>
@@ -201,4 +211,3 @@ export function PedagogicalProfileSection() {
     </Surface>
   );
 }
-

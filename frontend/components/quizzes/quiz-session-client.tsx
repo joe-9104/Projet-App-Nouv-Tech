@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import {
@@ -24,13 +25,10 @@ import { Kbd, Surface } from "@/components/ui/surface";
 import { Progress, Switch } from "@/components/ui/controls";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { PreviewBadge } from "@/components/preview";
-import { buildCalibratedQuiz } from "@/features/quizzes/course-materials";
 import { quizzesApi } from "@/features/quizzes/quizzes.api";
-import { NotIntegratedError } from "@/lib/api/errors";
+import { ApiError } from "@/lib/api/errors";
 import {
   clearActiveSession,
-  createActiveSession,
-  finalizeSessionToAttempt,
   formatClockTimer,
   loadActiveSession,
   saveActiveSession,
@@ -49,6 +47,7 @@ const emptySubscribe = () => () => {};
 
 export function QuizSessionClient() {
   const router = useRouter();
+  const qc = useQueryClient();
   const hydrated = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -181,18 +180,19 @@ export function QuizSessionClient() {
       }
 
       const key = e.key.toUpperCase();
+      const opts = session?.quiz.questions[currentIndex]?.options ?? [];
       if (key === "A" || key === "1") {
         e.preventDefault();
-        selectOption("A");
+        if (opts[0]) selectOption(opts[0].id);
       } else if (key === "B" || key === "2") {
         e.preventDefault();
-        selectOption("B");
+        if (opts[1]) selectOption(opts[1].id);
       } else if (key === "C" || key === "3") {
         e.preventDefault();
-        selectOption("C");
+        if (opts[2]) selectOption(opts[2].id);
       } else if (key === "D" || key === "4") {
         e.preventDefault();
-        selectOption("D");
+        if (opts[3]) selectOption(opts[3].id);
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
         navigateByDelta(-1);
@@ -214,45 +214,22 @@ export function QuizSessionClient() {
     setIsSubmitting(true);
 
     try {
-      await quizzesApi.submit(session.quiz.id, session.answers);
+      const graded = await quizzesApi.submit(session.quiz.id, session.answers);
+      clearActiveSession();
+      void qc.invalidateQueries({ queryKey: ["quizzes"] });
+      void qc.invalidateQueries({ queryKey: ["learning"] });
+      toast.success(`Quiz graded — ${Math.round(graded.score)}%`);
+      setSubmitOpen(false);
+      setIsSubmitting(false);
+      router.push(`/quizzes/results?attemptId=${encodeURIComponent(graded.attempt_id)}`);
     } catch (err) {
-      if (err instanceof NotIntegratedError) {
-        toast("Scored locally in preview mode", {
-          description:
-            "Server grading awaits POST /api/quizzes/<id>/submit/ — your concept breakdown has been computed locally.",
-        });
-      }
+      setIsSubmitting(false);
+      toast.error(
+        err instanceof ApiError
+          ? err.message
+          : "Could not submit your quiz to the backend. Please try again.",
+      );
     }
-
-    const attempt = finalizeSessionToAttempt(session);
-    setSubmitOpen(false);
-    setIsSubmitting(false);
-    router.push(`/quizzes/results?attemptId=${encodeURIComponent(attempt.id)}`);
-  }
-
-  function handleQuickStartSample() {
-    const built = buildCalibratedQuiz({
-      courseId: "cs229",
-      documentId: "demo-cs229-lec08",
-      documentTitle: "Lecture 08 · Backpropagation, Jacobian Flow & Residual Nets",
-      workspaceId: "demo-cs229",
-      chapterId: "all",
-      chapterLabel: "Full lecture coverage (§1 – §5)",
-      conceptIds: [
-        "jacobian-chain-rule",
-        "vanishing-gradients",
-        "residual-connections",
-        "computational-graphs",
-      ],
-      count: 8,
-      difficulty: "exam",
-      questionTypes: ["single-qcm", "conceptual-derivation"],
-      customTitle: "Backpropagation & Gradient Flow",
-    });
-    const fresh = createActiveSession(built);
-    saveActiveSession(fresh);
-    setSession(fresh);
-    toast("Calibrated CS 229 drill started");
   }
 
   if (!hydrated) {
@@ -272,20 +249,19 @@ export function QuizSessionClient() {
           <EmptyState
             icon={Sparkles}
             title="No active quiz session"
-            description="Configure a concept-targeted assessment in the Quiz Center, or launch a calibrated CS 229 Lecture 08 drill immediately."
+            description="Generate a quiz from one of your uploaded PDFs in the Quiz Center to begin a timed session."
             action={
               <div className="flex flex-wrap items-center justify-center gap-2.5">
-                <Button variant="gold" size="md" onClick={handleQuickStartSample} className="font-semibold">
-                  <Sparkles className="size-4" aria-hidden />
-                  Quick-Start CS 229 Drill (8 Qs)
+                <Button variant="gold" size="md" asChild className="font-semibold">
+                  <Link href="/quizzes">
+                    <Sparkles className="size-4" aria-hidden />
+                    Open Quiz Center
+                  </Link>
                 </Button>
                 <Button variant="secondary" size="md" asChild>
-                  <Link href="/quizzes">Open Quiz Center</Link>
-                </Button>
-                <Button variant="ghost" size="md" asChild>
-                  <Link href="/quizzes/results">
+                  <Link href="/quizzes/history">
                     <History className="size-4" aria-hidden />
-                    Sample Results
+                    Evaluation History
                   </Link>
                 </Button>
               </div>

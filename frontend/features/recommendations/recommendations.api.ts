@@ -1,9 +1,19 @@
-import { NotIntegratedError } from "@/lib/api/errors";
+import { api } from "@/lib/api/client";
 
-/** INTEGRATION PLACEHOLDER — Required: GET /api/recommendations/ */
+export interface BackendRecommendation {
+  concept_code: string | null;
+  action: "diagnostic" | "collect_more_observations" | "revision" | "practice" | "advance";
+  reason: string;
+  mastery: number | null;
+  confidence: string;
+}
+
+export interface BackendRecommendationsResponse {
+  recommendations: BackendRecommendation[];
+}
+
 export const recommendationsApi = {
-  available: false as const,
-  list: async (): Promise<never> => {
-    throw new NotIntegratedError("Study recommendations", "GET /api/recommendations/");
-  },
+  available: true as const,
+
+  list: () => api.get<BackendRecommendationsResponse>("/learning/recommendations/"),
 };
