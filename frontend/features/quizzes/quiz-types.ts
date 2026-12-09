@@ -47,7 +47,7 @@ export interface ActiveQuizPayload {
   questionTypes: QuestionTypeId[];
   targetConceptIds: string[];
   timeLimitSeconds: number;
-  isPreviewData: true;
+  isPreviewData: boolean;
   /** Populated when the student selected one of their real uploaded PDFs from GET /api/documents/. */
   realDocumentMeta?: {
     id: string;

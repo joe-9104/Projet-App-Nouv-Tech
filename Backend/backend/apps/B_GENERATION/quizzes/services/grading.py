@@ -72,7 +72,35 @@ def _parse_answers(activity, answers):
     return questions, parsed
 
 
-def submit_attempt(activity: QuizActivity, owner, answers, sink=None, provider=None):
+def check_answer(activity: QuizActivity, question_id, choice_ids):
+    """Verification immediate d'une question (sans creer de tentative ni toucher au profil).
+
+    Revele la bonne reponse : a n'utiliser que pour l'option "instant check" du frontend.
+    """
+    question = activity.questions.prefetch_related('choices', 'sources').filter(pk=_to_int(question_id)).first()
+    if question is None:
+        raise SubmissionError(f'Question inconnue dans ce quiz: {question_id!r}')
+    ids = [_to_int(i) for i in (choice_ids or [])]
+    valid = {c.id for c in question.choices.all()}
+    if any(isinstance(i, bool) or not isinstance(i, int) or i not in valid for i in ids):
+        raise SubmissionError(f'Un choix n\'appartient pas a la question {question.id}')
+    if question.question_type == 'single' and len(set(ids)) > 1:
+        raise SubmissionError(f'La question {question.id} n\'accepte qu\'un seul choix')
+    expected = sorted(c.id for c in question.choices.all() if c.is_correct)
+    selected = sorted(set(ids))
+    passage = question.sources.order_by('rank').first()
+    return {
+        'question_id': question.id,
+        'is_correct': bool(selected) and selected == expected,
+        'correct_choice_ids': expected,
+        'correct_id': str(expected[0]) if expected else None,
+        'explanation': question.explanation,
+        'source': {'page': passage.page_start, 'section': passage.chapter} if passage else None,
+    }
+
+
+def submit_attempt(activity: QuizActivity, owner, answers, sink=None, provider=None,
+                   duration_seconds=None, flagged_question_ids=None):
     """Cree une tentative, corrige, enregistre les resultats detailles et notifie le System C.
 
     Chaque question du quiz recoit un resultat ; une question sans reponse compte comme fausse.
@@ -80,6 +108,7 @@ def submit_attempt(activity: QuizActivity, owner, answers, sink=None, provider=N
     max_points, results (corrections expliquees) et profile_after (profil apres la tentative).
     """
     questions, parsed = _parse_answers(activity, answers)
+    flagged = sorted({q for q in (_to_int(i) for i in (flagged_question_ids or [])) if q in questions})
     now = timezone.now()
     answer_items, results = [], []
 
@@ -88,6 +117,7 @@ def submit_attempt(activity: QuizActivity, owner, answers, sink=None, provider=N
         attempt = QuizAttempt.objects.create(
             activity=activity, owner=owner, attempt_number=number,
             status=QuizAttempt.Status.SUBMITTED, submitted_at=now,
+            duration_seconds=duration_seconds, flagged_question_ids=flagged,
         )
         score = Decimal('0')
         for question in sorted(questions.values(), key=lambda q: q.position):
@@ -125,6 +155,8 @@ def submit_attempt(activity: QuizActivity, owner, answers, sink=None, provider=N
                 'is_correct': is_correct,
                 'selected_choice_ids': selected,
                 'correct_choice_ids': expected,
+                'selected_id': str(selected[0]) if selected else None,
+                'correct_id': str(expected[0]) if expected else None,
                 'explanation': question.explanation,
             })
 
@@ -160,6 +192,8 @@ def submit_attempt(activity: QuizActivity, owner, answers, sink=None, provider=N
         'attempt_number': number,
         'points': float(score),
         'max_points': max_score,
+        'duration_seconds': duration_seconds,
+        'flagged_question_ids': flagged,
         'results': results,
         'profile_after': asdict(profile),
     }

@@ -15,6 +15,7 @@ from apps.B_GENERATION.generation.services.profile import get_profile_provider
 from .models import QuizActivity
 from .models import QuizAttempt
 from .serializers import (
+    QuizCheckSerializer,
     QuizGenerateSerializer,
     QuizSubmitSerializer,
     serialize_attempt,
@@ -22,7 +23,7 @@ from .serializers import (
     serialize_history,
     serialize_quiz,
 )
-from .services.grading import SubmissionError, submit_attempt
+from .services.grading import SubmissionError, check_answer, submit_attempt
 from .services.quiz_generator import generate_quiz
 
 
@@ -52,6 +53,7 @@ class QuizGenerateView(_Base, generics.GenericAPIView):
                 'num_questions': data['num_questions'],
                 'difficulty': data.get('difficulty') or None,
                 'question_type': data['question_type'],
+                'formats': data['formats'],
                 'mode': data['mode'],
             },
         )
@@ -95,10 +97,34 @@ class QuizSubmitView(_Base, generics.GenericAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         try:
-            result = submit_attempt(activity, request.user, serializer.validated_data['answers'])
+            result = submit_attempt(
+                activity, request.user, serializer.validated_data['answers'],
+                duration_seconds=serializer.validated_data.get('duration_seconds'),
+                flagged_question_ids=serializer.validated_data.get('flagged_question_ids'),
+            )
         except SubmissionError as exc:
             raise ValidationError({'answers': [str(exc)]})
         return Response(result, status=status.HTTP_201_CREATED)
+
+
+class QuizCheckView(_Base, generics.GenericAPIView):
+    """POST : verification immediate d'une question (renvoie la bonne reponse et l'explication)."""
+
+    serializer_class = QuizCheckSerializer
+
+    def get_queryset(self):
+        return QuizActivity.objects.none()
+
+    def post(self, request, pk, question_id):
+        activity = get_object_or_404(QuizActivity, pk=pk, owner=request.user)
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        choice_ids = data.get('choice_ids') or ([data['choice_id']] if data.get('choice_id') else [])
+        try:
+            return Response(check_answer(activity, question_id, choice_ids))
+        except SubmissionError as exc:
+            raise ValidationError({'detail': [str(exc)]})
 
 
 class QuizHistoryView(_Base, APIView):

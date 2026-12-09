@@ -26,7 +26,6 @@ import { EmptyState, Skeleton } from "@/components/ui/states";
 import { PreviewBadge } from "@/components/preview";
 import { buildCalibratedQuiz } from "@/features/quizzes/course-materials";
 import { quizzesApi } from "@/features/quizzes/quizzes.api";
-import { NotIntegratedError } from "@/lib/api/errors";
 import {
   clearActiveSession,
   createActiveSession,
@@ -136,9 +135,12 @@ export function QuizSessionClient() {
           ...prev.answers,
           [q.id]: optionId,
         },
-        checkedQuestions: prev.instantCheckEnabled
-          ? { ...prev.checkedQuestions, [q.id]: true }
-          : prev.checkedQuestions,
+        // Quiz de démonstration : correction immédiate locale.
+        // Quiz généré par le backend : la vérification est faite par l'effet serveur ci-dessous.
+        checkedQuestions:
+          prev.instantCheckEnabled && prev.quiz.isPreviewData
+            ? { ...prev.checkedQuestions, [q.id]: true }
+            : prev.checkedQuestions,
       };
     });
   }, []);
@@ -213,18 +215,38 @@ export function QuizSessionClient() {
     if (!session) return;
     setIsSubmitting(true);
 
-    try {
-      await quizzesApi.submit(session.quiz.id, session.answers);
-    } catch (err) {
-      if (err instanceof NotIntegratedError) {
-        toast("Scored locally in preview mode", {
-          description:
-            "Server grading awaits POST /api/quizzes/<id>/submit/ — your concept breakdown has been computed locally.",
-        });
+    let toFinalize = session;
+    if (!session.quiz.isPreviewData) {
+      try {
+        const elapsed = Math.max(
+          1,
+          session.quiz.timeLimitSeconds - Math.max(0, session.remainingSeconds),
+        );
+        const res = await quizzesApi.submit(
+          session.quiz,
+          session.answers,
+          session.flaggedIds,
+          elapsed,
+        );
+        toFinalize = {
+          ...session,
+          quiz: {
+            ...session.quiz,
+            questions: session.quiz.questions.map((q) => ({
+              ...q,
+              correctId: res.corrections[q.id]?.correctId ?? q.correctId,
+              explanation: res.corrections[q.id]?.explanation ?? q.explanation,
+            })),
+          },
+        };
+      } catch {
+        toast.error("Server grading failed", { description: "Please try submitting again." });
+        setIsSubmitting(false);
+        return;
       }
     }
 
-    const attempt = finalizeSessionToAttempt(session);
+    const attempt = finalizeSessionToAttempt(toFinalize);
     setSubmitOpen(false);
     setIsSubmitting(false);
     router.push(`/quizzes/results?attemptId=${encodeURIComponent(attempt.id)}`);
@@ -254,6 +276,39 @@ export function QuizSessionClient() {
     setSession(fresh);
     toast("Calibrated CS 229 drill started");
   }
+
+  // Vérification immédiate (quiz généré par System B) : le serveur renvoie la bonne réponse + l'explication.
+  useEffect(() => {
+    if (!session || session.quiz.isPreviewData || !session.instantCheckEnabled) return;
+    const q = session.quiz.questions[session.currentIndex];
+    const picked = q ? session.answers[q.id] : undefined;
+    if (!q || !picked || session.checkedQuestions[q.id]) return;
+    let cancelled = false;
+    quizzesApi
+      .check(session.quiz, q, picked)
+      .then(({ correctId, explanation }) => {
+        if (cancelled) return;
+        setSession((prev) =>
+          prev
+            ? {
+                ...prev,
+                checkedQuestions: { ...prev.checkedQuestions, [q.id]: true },
+                quiz: {
+                  ...prev.quiz,
+                  questions: prev.quiz.questions.map((x) =>
+                    x.id === q.id ? { ...x, correctId, explanation } : x,
+                  ),
+                },
+              }
+            : prev,
+        );
+      })
+      .catch(() => toast.error("Could not check this answer."));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.answers, session?.currentIndex, session?.instantCheckEnabled]);
 
   if (!hydrated) {
     return (

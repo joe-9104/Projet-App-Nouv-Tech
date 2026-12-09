@@ -48,9 +48,15 @@ export const INTEGRATION = {
     note: "Passages shown in the workspace are real retrieval results; generated answers are not available yet.",
   },
   quizzes: {
-    status: "preview",
+    status: "live",
     label: "Quizzes",
-    endpoints: ["POST /api/quizzes/generate/", "POST /api/quizzes/<id>/submit/", "GET /api/quizzes/<id>/results/"],
+    endpoints: [
+      "POST /api/quizzes/generate/",
+      "POST /api/quizzes/<id>/questions/<qid>/check/",
+      "POST /api/quizzes/<id>/submit/",
+      "GET /api/quizzes/history/",
+    ],
+    note: "Generation, instant check and grading are live for uploaded PDFs. Course demo lectures and the history page still use local preview data.",
   },
   analytics: {
     status: "preview",
