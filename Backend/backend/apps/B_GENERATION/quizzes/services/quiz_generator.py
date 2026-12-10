@@ -2,6 +2,8 @@
 import logging
 import random
 from dataclasses import asdict
+from turtle import mode
+from urllib import request
 
 from django.core.exceptions import ObjectDoesNotExist
 from django.db import transaction
@@ -92,11 +94,25 @@ def generate_quiz(request: GenerationRequest, llm=None, profile_provider=None, r
     queries = [request.query]
     if mode == QuizActivity.Mode.ADAPTIVE and weak_labels:
         queries.append(', '.join(weak_labels))  # 2e recherche ciblee sur les notions a revoir
-
     try:
-        context = request.context
+        existing_context = request.context
     except ObjectDoesNotExist:
-        context = build_generation_context(request, retriever, queries=queries)
+        existing_context = None
+
+    if mode == QuizActivity.Mode.ADAPTIVE and weak_labels:
+        context = build_generation_context(
+        request,
+        retriever,
+        queries=queries
+    )
+    elif existing_context is not None:
+        context = existing_context
+    else:
+        context = build_generation_context(
+        request,
+        retriever,
+        queries=queries
+    )
     if context.retrieval_status != GenerationContext.RetrievalStatus.OK:
         return request
 
