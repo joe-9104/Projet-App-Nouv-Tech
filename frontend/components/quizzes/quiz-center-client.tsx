@@ -247,7 +247,7 @@ export function QuizCenterClient({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         {/* Quiz Generation Studio */}
-        <Surface className="p-6">
+        <Surface className="p-6" data-tour="quiz-studio">
           <SectionHeader
             title="Generate a New Quiz"
             description="Select one of your ready PDF documents and choose question count and difficulty."
@@ -379,7 +379,7 @@ export function QuizCenterClient({
         </Surface>
 
         {/* Your Generated Quizzes */}
-        <Surface className="p-6">
+        <Surface className="p-6" data-tour="quiz-blueprint">
           <SectionHeader
             title="Your Quizzes"
             description="Quizzes generated for your account from Django System B."

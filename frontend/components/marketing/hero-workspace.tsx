@@ -35,25 +35,25 @@ const AI_RESPONSES: Record<
   }
 > = {
   explain: {
-    prompt: "Explain why early-layer gradients vanish in deep sigmoid networks.",
-    lead: "In reverse-mode differentiation, the sensitivity at layer k multiplies every intermediate local Jacobian from layer L back to k + 1.",
+    prompt: "Explain how the discriminant Δ tells us the number of solutions.",
+    lead: "In a quadratic equation ax² + bx + c = 0, the discriminant Δ = b² − 4ac sits inside the square root.",
     detail:
-      "When layers use saturated sigmoid activations, the largest singular value satisfies σ_max(∂h_l / ∂h_{l-1}) ≤ 0.25·‖W_l‖₂. Multiplying factors below 1 across depth contracts ‖∂L / ∂h_k‖ exponentially — visible in the layer-norm spectrum.",
-    takeaway: "Residual skip connections add +I to each block Jacobian, preserving gradient flow.",
+      "Because √Δ is only real when Δ ≥ 0: if Δ > 0 you get two distinct solutions; if Δ = 0 the ±√0 vanishes leaving one repeated solution (−b / 2a); if Δ < 0 there are no real roots.",
+    takeaway: "Example: for x² − 5x + 6 = 0, Δ = 25 − 24 = 1 > 0, giving x = 2 and x = 3.",
   },
   summarize: {
-    prompt: "Summarize §3.2 Jacobian Products & Numerical Stability.",
-    lead: "• Backpropagation evaluates ∂L / ∂h_k via chained local Jacobians in reverse topological order.",
+    prompt: "Summarize §2.2 Quadratic Equations & the Discriminant.",
+    lead: "• Standard form: ax² + bx + c = 0 with a ≠ 0.",
     detail:
-      "• Product conditioning governs trainability: σ_max < 1 yields vanishing updates; σ_max > 1 risks explosion without normalization or clipping.",
-    takeaway: "• Non-saturating activations (ReLU) and identity skip paths stabilize deep optimization.",
+      "• Compute Δ = b² − 4ac first to see whether the parabola crosses the x-axis twice (Δ > 0), touches it once (Δ = 0), or never crosses it (Δ < 0).",
+    takeaway: "• Roots are found with x = (−b ± √Δ) / 2a.",
   },
   quiz: {
-    prompt: "Generate a targeted check from the highlighted passage.",
-    lead: "Q1 · Concept: Jacobian Chain Rule — If each of 10 sigmoid layers scales gradient norm by at most 0.25, by roughly what factor do early-layer updates shrink?",
+    prompt: "Generate a quick check from the highlighted passage.",
+    lead: "Q1 · Concept: Quadratic Formula — What are the solutions of x² − 5x + 6 = 0?",
     detail:
-      "Answer: 0.25¹⁰ ≈ 9.5 × 10⁻⁷ (multiplicative decay across local Jacobians, not additive).",
-    takeaway: "Grounded directly in Chapter 3 · Page 12 and empirically plotted in Fig 3.4.",
+      "Answer: x = 2 and x = 3, because Δ = (−5)² − 4(1)(6) = 1, so x = (5 ± 1) / 2.",
+    takeaway: "Grounded directly in Chapter 2 · Page 8 and plotted in Fig 2.2 (Page 10).",
   },
 };
 
@@ -66,7 +66,7 @@ const HERO_CONCEPTS: {
   barColor?: string;
 }[] = [
   {
-    name: "Jacobian Chain Rule",
+    name: "Linear Equations",
     accuracy: 92,
     state: "high",
     stateLabel: "High",
@@ -74,23 +74,23 @@ const HERO_CONCEPTS: {
     barColor: "var(--color-mastery-high)",
   },
   {
-    name: "Residual Connections",
-    accuracy: 64,
+    name: "Quadratic Formula",
+    accuracy: 68,
     state: "developing",
     stateLabel: "Developing",
-    meta: "64%",
+    meta: "68%",
     barColor: "var(--color-mastery-developing)",
   },
   {
-    name: "Conjugate Priors",
-    accuracy: 48,
+    name: "Derivatives & Slopes",
+    accuracy: 46,
     state: "low",
     stateLabel: "Low",
-    meta: "48%",
+    meta: "46%",
     barColor: "var(--color-mastery-low)",
   },
   {
-    name: "Expectation–Maximization",
+    name: "Integrals",
     accuracy: null,
     state: "unknown",
     stateLabel: "Unknown · 1 obs",
@@ -126,7 +126,7 @@ export function HeroWorkspace() {
             <div className="flex min-w-0 items-center gap-2">
               <FileText className="size-3.5 shrink-0 text-fg-2" aria-hidden />
               <span className="truncate font-mono text-[11px] font-medium text-fg">
-                CS 229 / Lecture_08_Backpropagation.pdf
+                MATH 101 / Chapter_02_Quadratic_Equations.pdf
               </span>
             </div>
           </div>
@@ -147,12 +147,12 @@ export function HeroWorkspace() {
                 <div className="min-w-0">
                   <p className="eyebrow text-[10px] text-fg-3">Course Document</p>
                   <h3 className="mt-0.5 truncate text-[13px] font-semibold text-fg sm:text-sm">
-                    CS 229 · Lecture 08 — Backpropagation &amp; Gradient Flow
+                    MATH 101 · Chapter 2 — Quadratic Equations &amp; Roots
                   </h3>
                 </div>
                 <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-line bg-canvas px-2 py-1 font-mono text-[11px] font-medium tabular text-fg-2">
                   <BookOpen className="size-3 text-fg-3" aria-hidden />
-                  Page 12 / 28
+                  Page 8 / 20
                 </span>
               </div>
 
@@ -160,30 +160,29 @@ export function HeroWorkspace() {
               <div className="mt-4 space-y-3.5">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] font-semibold text-fg-2">
-                    § 3.2 · Jacobian Products &amp; Numerical Stability
+                    § 2.2 · The Quadratic Formula &amp; Discriminant
                   </span>
-                  <span className="font-mono text-[10px] text-fg-3">Chapter 3</span>
+                  <span className="font-mono text-[10px] text-fg-3">Chapter 2</span>
                 </div>
 
                 <p className="text-[13px] leading-6 text-fg-2">
-                  Consider an L-layer composition{" "}
-                  <span className="font-mono text-[12px] text-fg">h_l = f_l(h_&#123;l-1&#125;, θ_l)</span>{" "}
-                  terminating in scalar empirical risk{" "}
-                  <span className="font-mono text-[12px] text-fg">L(h_L)</span>. Applying reverse-mode
-                  differentiation yields the exact sensitivity at hidden representation{" "}
-                  <span className="font-mono text-[12px] text-fg">h_k</span>:
+                  For any quadratic equation{" "}
+                  <span className="font-mono text-[12px] text-fg">ax² + bx + c = 0</span> with{" "}
+                  <span className="font-mono text-[12px] text-fg">a ≠ 0</span>, the real roots
+                  are determined by the discriminant{" "}
+                  <span className="font-mono text-[12px] text-fg">Δ = b² − 4ac</span>:
                 </p>
 
-                {/* Mathematical Jacobian Chain Rule Block */}
+                {/* Mathematical Formula Block */}
                 <div className="overflow-x-auto rounded-lg border border-line bg-canvas px-3.5 py-3">
                   <div className="flex items-center justify-between gap-3">
-                    <code className=" whitespace-nowrap font-mono text-[12px] font-medium tracking-tight text-ink sm:text-[13px]">
-                      ∂L / ∂h_k = (∂L / ∂h_L) · ∏ (∂h_l / ∂h_&#123;l-1&#125;)
+                    <code className="whitespace-nowrap font-mono text-[12px] font-medium tracking-tight text-ink sm:text-[13px]">
+                      x = (−b ± √(b² − 4ac)) / 2a
                     </code>
-                    <span className="shrink-0 font-mono text-[11px] text-fg-3">(Eq. 3.8)</span>
+                    <span className="shrink-0 font-mono text-[11px] text-fg-3">(Eq. 2.4)</span>
                   </div>
                   <p className="mt-1 font-mono text-[10px] text-fg-3">
-                    where product index l runs from k + 1 to L in reverse topological order
+                    Example: x² − 5x + 6 = 0 → Δ = 1 → x₁ = 2, x₂ = 3
                   </p>
                 </div>
 
@@ -206,23 +205,22 @@ export function HeroWorkspace() {
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-gold-ink">
                       <span aria-hidden className="size-1.5 rounded-full bg-gold" />
-                      Selected passage · Page 12
+                      Selected passage · Page 8
                     </span>
                     <span className="font-mono text-[10px] text-gold-ink">Cited</span>
                   </div>
                   <p className="text-[12.5px] leading-5 text-fg">
-                    Whenever the spectral norm of intermediate Jacobians satisfies{" "}
-                    <span className="font-mono text-[11.5px] font-medium">
-                      σ_max(∂h_l / ∂h_&#123;l-1&#125;) &lt; 1
-                    </span>
-                    , repeated multiplication contracts{" "}
-                    <span className="font-mono text-[11.5px] font-medium">‖∂L / ∂h_k‖</span>{" "}
-                    exponentially with depth <span className="font-mono text-[11.5px]">L − k</span>,
-                    starving early parameters of gradient signal.
+                    When <span className="font-mono text-[11.5px] font-medium">Δ &gt; 0</span>, the
+                    equation has two distinct real solutions. When{" "}
+                    <span className="font-mono text-[11.5px] font-medium">Δ = 0</span>, it has one
+                    repeated root{" "}
+                    <span className="font-mono text-[11.5px]">x = −b / 2a</span>. When{" "}
+                    <span className="font-mono text-[11.5px] font-medium">Δ &lt; 0</span>, there are
+                    no real roots.
                   </p>
                 </div>
 
-                {/* Linked Figure Callout (Page 14 · Fig 3.4) */}
+                {/* Linked Figure Callout (Page 10 · Fig 2.2) */}
                 <div
                   onClick={() => setFocusedCitation("page14")}
                   role="button"
@@ -242,10 +240,10 @@ export function HeroWorkspace() {
                 >
                   <div className="min-w-0">
                     <p className="truncate font-mono text-[11px] font-medium text-fg">
-                      Cross-reference · Fig 3.4 (Page 14)
+                      Cross-reference · Fig 2.2 (Page 10)
                     </p>
                     <p className="truncate text-xs text-fg-2">
-                      Layer-wise singular value decay across a 12-layer sigmoid MLP vs. ResNet skip block
+                      Graph of y = x² − 5x + 6 crossing the x-axis at x = 2 and x = 3
                     </p>
                   </div>
                   <div className="hidden shrink-0 items-end gap-1 sm:flex" aria-hidden>
@@ -333,7 +331,7 @@ export function HeroWorkspace() {
                     )}
                   >
                     <span aria-hidden className="size-1.5 rounded-full bg-gold" />
-                    Source: Chapter 3 · Page 12
+                    Source: Chapter 2 · Page 8
                   </button>
                   <button
                     type="button"
@@ -346,7 +344,7 @@ export function HeroWorkspace() {
                     )}
                   >
                     <span aria-hidden className="size-1.5 rounded-full bg-gold" />
-                    Source: Page 14 · Fig 3.4
+                    Source: Page 10 · Fig 2.2
                   </button>
                 </div>
               </div>
@@ -444,13 +442,13 @@ export function HeroWorkspace() {
             <div className="mt-3">
               <div className="flex items-center gap-2">
                 <span className="rounded border border-line bg-canvas px-1.5 py-0.5 font-mono text-[10px] font-medium text-fg-2">
-                  CS 242
+                  MATH 101
                 </span>
-                <h4 className="text-[13px] font-semibold text-fg">Synchronization</h4>
+                <h4 className="text-[13px] font-semibold text-fg">Derivatives &amp; Slopes</h4>
               </div>
               <p className="mt-1.5 text-[12.5px] leading-5 text-fg-2">
-                Synchronization — Recommended because your recent answers indicate difficulties with
-                this concept.
+                Derivatives &amp; Slopes — Recommended because your recent quiz answers show a few
+                mistakes with the power rule.
               </p>
             </div>
           </div>
@@ -458,10 +456,10 @@ export function HeroWorkspace() {
           <div className="mt-3.5 flex items-center justify-between gap-2 rounded-lg border border-gold-line/80 bg-gold-tint/70 px-3 py-2 text-xs">
             <span className="flex items-center gap-1.5 font-medium text-gold-ink">
               <CheckCircle2 className="size-3.5 shrink-0 text-gold-ink" aria-hidden />
-              <span>Goal: Happens-before ordering &amp; mutual exclusion</span>
+              <span>Goal: Power rule d/dx(xⁿ) = n·xⁿ⁻¹ &amp; tangent slope</span>
             </span>
             <span className="shrink-0 font-mono text-[10px] font-semibold text-gold-ink">
-              52% · 5 obs
+              46% · 5 obs
             </span>
           </div>
         </div>

@@ -14,7 +14,7 @@ const MasteryTrajectoryChart = dynamic(() => import("./mastery-trajectory-chart"
   loading: () => <div className="skeleton h-[272px] w-full sm:h-[300px]" aria-hidden />,
 });
 
-type ScopeKey = "all" | "cs229" | "stat310";
+type ScopeKey = "all" | "math101" | "prob102";
 
 const TRAJECTORY_SCOPES: Record<
   ScopeKey,
@@ -29,15 +29,15 @@ const TRAJECTORY_SCOPES: Record<
 > = {
   all: {
     label: "All Courses",
-    subtitle: "4 active Fall 2026 courses · 17 calibrated concepts",
+    subtitle: "3 active courses · 14 calibrated concepts",
     points: previewMasteryHistory,
     delta: "+15 pts",
-    calibratedCount: "17 / 20 concepts",
+    calibratedCount: "14 / 17 concepts",
     unknownCount: "3 held in Unknown",
   },
-  cs229: {
-    label: "CS 229",
-    subtitle: "Machine Learning & Neural Networks · 7 calibrated concepts",
+  math101: {
+    label: "MATH 101",
+    subtitle: "Algebra & Calculus Basics · 6 calibrated concepts",
     points: [
       { week: "W1", mastery: 58, observations: 8 },
       { week: "W2", mastery: 63, observations: 19 },
@@ -47,12 +47,12 @@ const TRAJECTORY_SCOPES: Record<
       { week: "W6", mastery: 81, observations: 66 },
     ],
     delta: "+23 pts",
-    calibratedCount: "7 / 8 concepts",
+    calibratedCount: "6 / 7 concepts",
     unknownCount: "1 held in Unknown",
   },
-  stat310: {
-    label: "STAT 310",
-    subtitle: "Probability & Bayesian Inference · 3 calibrated concepts",
+  prob102: {
+    label: "PROB 102",
+    subtitle: "Introductory Probability · 3 calibrated concepts",
     points: [
       { week: "W1", mastery: 64, observations: 5 },
       { week: "W2", mastery: 62, observations: 11 },

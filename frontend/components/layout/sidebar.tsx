@@ -20,6 +20,7 @@ function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: bo
     <Link
       href={item.href}
       onClick={onNavigate}
+      data-tour={item.tourId}
       aria-current={active ? "page" : undefined}
       className={cn(
         "group relative flex h-9 items-center gap-3 rounded-md px-2.5 text-[13px] font-medium outline-none transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-gold/70",

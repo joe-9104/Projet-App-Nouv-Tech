@@ -259,7 +259,7 @@ export function AiTutorPanel({
         </div>
 
         {/* Contextual Quick Action chips */}
-        <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div data-tour="ws-quick-actions" className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {QUICK_ACTIONS.map(({ kind, label, icon: Icon }) => (
             <button
               key={kind}
@@ -285,7 +285,7 @@ export function AiTutorPanel({
       )}
 
       {/* Conversation history stream */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div data-tour="ws-messages" className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col justify-center py-6">
             <div className="rounded-xl border border-line bg-surface p-5 shadow-xs">
@@ -396,7 +396,7 @@ export function AiTutorPanel({
       </div>
 
       {/* Composer */}
-      <div className="shrink-0 border-t border-line bg-surface p-3">
+      <div data-tour="ws-input" className="shrink-0 border-t border-line bg-surface p-3">
         {/* Selected-text quote chip */}
         {quotedPassage && (
           <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border border-gold-line bg-gold-tint/70 px-2.5 py-2">

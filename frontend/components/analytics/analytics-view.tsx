@@ -70,11 +70,12 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
       {model.isPreview && !isZeroHistory && <PreviewBanner feature="analytics" />}
 
-      <PageHeader
-        eyebrow="Intelligence · Epistemic Learner Model"
-        title="Learning Analytics"
-        description="Mastery measures demonstrated accuracy on calibrated concepts (≥ 3 observations); Confidence reflects evidence depth and recency. Unknown concepts are never counted as 0%."
-        actions={
+      <div data-tour="analytics-header">
+        <PageHeader
+          eyebrow="Intelligence · Epistemic Learner Model"
+          title="Learning Analytics"
+          description="Mastery measures demonstrated accuracy on calibrated concepts (≥ 3 observations); Confidence reflects evidence depth and recency. Unknown concepts are never counted as 0%."
+          actions={
           <>
             <LearnerModeSwitch />
             <Button variant="secondary" size="sm" asChild>
@@ -92,7 +93,9 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
           </>
         }
       />
+      </div>
 
+      <div data-tour="analytics-main" className="flex flex-col gap-6">
       {isZeroHistory ? (
         <Surface className="px-6 py-14 text-center">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl border border-gold-line bg-gold-tint text-ink">
@@ -189,6 +192,7 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
       </Enter>
       </>
       )}
+      </div>
     </div>
   );
 }

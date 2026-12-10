@@ -162,7 +162,7 @@ function DocumentLibraryContent() {
               <Button asChild variant="secondary">
                 <Link href="/courses">Course collections</Link>
               </Button>
-              <Button variant="gold" onClick={() => setUploadOpen(true)}>
+              <Button variant="gold" data-tour="doc-upload-btn" onClick={() => setUploadOpen(true)}>
                 <Upload />
                 Upload PDF
               </Button>
@@ -172,7 +172,7 @@ function DocumentLibraryContent() {
       </Enter>
 
       {/* Drag-and-drop ingestion strip */}
-      <div className="space-y-3">
+      <div className="space-y-3" data-tour="doc-dropzone">
         <motion.div
           animate={dragging && !reduced ? { scale: 1.006 } : { scale: 1 }}
           transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
@@ -283,6 +283,7 @@ function DocumentLibraryContent() {
             placeholder="Search by filename…"
             leading={<Search />}
             aria-label="Search documents"
+            data-tour="doc-list"
           />
         </div>
 

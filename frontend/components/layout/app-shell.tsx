@@ -12,6 +12,8 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarContent } from "./sidebar";
 import { CommandPalette } from "./command-palette";
 import { NotificationsMenu } from "./notifications-menu";
+import { GuidedTourButton } from "@/components/guided-tour/GuidedTourButton";
+import { GuidedTourProvider } from "@/components/guided-tour/GuidedTourProvider";
 import { PAGE_TITLES } from "@/config/navigation";
 import { LogoMark } from "@/components/brand";
 import { displayName, useAuth } from "@/features/auth/auth-provider";
@@ -62,6 +64,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <TooltipProvider>
+      <GuidedTourProvider>
       <div className="flex h-dvh overflow-hidden bg-canvas">
         <a
           href="#main"
@@ -116,6 +119,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Button variant="ghost" size="icon-sm" className="md:hidden" onClick={() => setPaletteOpen(true)} aria-label="Search">
               <Search />
             </Button>
+            <GuidedTourButton />
             <NotificationsMenu />
             <Link
               href="/profile"
@@ -131,6 +135,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      </GuidedTourProvider>
     </TooltipProvider>
   );
 }

@@ -209,6 +209,8 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     await page.setViewportSize({ width: 1440, height: 900 });
 
     await page.goto("/dashboard");
+    const maybeLater = page.getByRole("button", { name: /Maybe Later/i });
+    await maybeLater.waitFor({ state: "visible", timeout: 2500 }).then(() => maybeLater.click()).catch(() => {});
     await expect(page.getByRole("heading", { name: /Welcome back, Clara/i })).toBeVisible();
     await expect(page.getByRole("table").getByText("Lecture_08_Backpropagation_and_Gradient_Flow.pdf")).toBeVisible();
     await expect(page.getByText(/Minerva/i).first()).toBeVisible();
@@ -396,6 +398,159 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     // 30% Supportive
     await page.goto("/quizzes/results?attemptId=att-30");
     await expect(page.getByText(/Every attempt helps you improve\. Let's review the concepts together\./i)).toBeVisible();
+  });
+
+  test("Gamification handles loading, backend-unavailable empty state, live populated state, and network error cleanly", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1280, height: 850 });
+
+    // 1. Backend unavailable (404) -> honest onboarding empty state, 0 XP, working Encourage & Rest actions
+    await page.route("**/api/gamification/summary/", (r) =>
+      r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ detail: "Not found" }) }),
+    );
+    await page.goto("/gamification");
+    await expect(page.getByText("Your learning journey starts here.", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Learning Progress Overview/i)).toBeVisible();
+    await expect(page.getByText(/Hatchling Scribe/i).first()).toBeVisible();
+
+    await page.getByRole("button", { name: /Encourage/i }).click();
+    await expect(page.getByText(/Study reminder/i)).toBeVisible();
+    await page.getByRole("button", { name: /^Rest/i }).click();
+    await expect(page.getByRole("button", { name: /Wake up/i })).toBeVisible();
+
+    // 2. Populated live backend response (200) -> verified XP, streak, transactions, unlocked badge
+    await page.unroute("**/api/gamification/summary/");
+    await page.route("**/api/gamification/summary/", (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          completedActivitiesCount: 6,
+          xp: {
+            totalXp: 640,
+            level: 3,
+            levelTitle: "Lantern Scholar",
+            currentLevelXp: 600,
+            nextLevelXp: 1200,
+            transactions: [
+              {
+                id: "tx-live-1",
+                source: "quiz",
+                label: "Stochastic Processes Quiz (90%)",
+                amount: 55,
+                createdAt: new Date().toISOString(),
+                referenceId: "att-live-1",
+              },
+            ],
+          },
+          streak: {
+            currentStreak: 4,
+            longestStreak: 9,
+            dailyGoalMinutes: 45,
+            todayMinutes: 45,
+            week: [
+              { dayShort: "Mon", dateIso: "2026-12-07", minutesStudied: 45, goalMinutes: 45, status: "completed" },
+              { dayShort: "Tue", dateIso: "2026-12-08", minutesStudied: 50, goalMinutes: 45, status: "completed" },
+              { dayShort: "Wed", dateIso: "2026-12-09", minutesStudied: 45, goalMinutes: 45, status: "completed" },
+              { dayShort: "Thu", dateIso: "2026-12-10", minutesStudied: 45, goalMinutes: 45, status: "today" },
+              { dayShort: "Fri", dateIso: "2026-12-11", minutesStudied: 0, goalMinutes: 45, status: "upcoming" },
+              { dayShort: "Sat", dateIso: "2026-12-12", minutesStudied: 0, goalMinutes: 45, status: "upcoming" },
+              { dayShort: "Sun", dateIso: "2026-12-13", minutesStudied: 0, goalMinutes: 45, status: "upcoming" },
+            ],
+          },
+          companion: {
+            name: "Minerva",
+            species: "Scholar Owl",
+            level: 3,
+            title: "Lantern Scholar",
+            mood: "focused",
+            energy: 90,
+            happiness: 92,
+            focus: 95,
+            message: "Four consecutive days logged. Your study cadence is paying off.",
+            lastInteractionAt: new Date().toISOString(),
+          },
+          badges: [
+            {
+              id: "badge-first-evaluation",
+              title: "First Evaluation",
+              description: "Completed your first quiz.",
+              category: "assessment",
+              requirement: "Complete 1 concept quiz",
+              icon: "award",
+              unlocked: true,
+              unlockedAt: new Date().toISOString(),
+              progressCurrent: 1,
+              progressTarget: 1,
+            },
+          ],
+          recentEvents: [],
+        }),
+      }),
+    );
+
+    await page.getByRole("button", { name: /Refresh/i }).click();
+    await expect(page.getByText(/Verified Progress/i)).toBeVisible();
+    await expect(page.getByText(/Stochastic Processes Quiz \(90%\)/i)).toBeVisible();
+    await expect(page.getByText(/Lantern Scholar/i).first()).toBeVisible();
+
+    // 3. Network / server failure (500) -> calm retryable error state, no raw error text
+    await page.unroute("**/api/gamification/summary/");
+    await page.route("**/api/gamification/summary/", (r) =>
+      r.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ detail: "Server error" }) }),
+    );
+    await page.getByRole("button", { name: /Refresh/i }).click();
+    await expect(page.getByText(/Unable to load your progress right now/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /Try again/i })).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Guided tour welcome modal, cross-route sidebar walkthrough, pause/resume, and page tours work cleanly", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1280, height: 850 });
+
+    // Clear any prior tour state for this test user
+    await page.goto("/dashboard");
+    await page.evaluate(() => {
+      window.localStorage.clear();
+      window.sessionStorage.clear();
+    });
+    await page.reload();
+
+    // 1. Welcome modal appears on first visit to /dashboard
+    await expect(page.getByRole("heading", { name: "Welcome to Athenia" })).toBeVisible();
+    await page.getByRole("button", { name: /Start Exploring/i }).click();
+
+    // 2. Step 1 (Dashboard) -> Next navigates across route to /courses (Step 2) -> /documents (Step 3)
+    await expect(page.locator(".athenia-tour-popover")).toBeVisible();
+    await expect(page.locator(".athenia-tour-popover")).toContainText("Your Learning Dashboard");
+    await expect(page.locator(".athenia-tour-popover")).toContainText("1 of 10");
+
+    await page.locator(".driver-popover-next-btn").click();
+    await expect(page).toHaveURL(/\/courses/);
+    await expect(page.locator(".athenia-tour-popover")).toContainText("Your Courses, All in One Place");
+    await expect(page.locator(".athenia-tour-popover")).toContainText("2 of 10");
+
+    await page.locator(".driver-popover-next-btn").click();
+    await expect(page).toHaveURL(/\/documents/);
+    await expect(page.locator(".athenia-tour-popover")).toContainText("Your Personal Course Library");
+    await expect(page.locator(".athenia-tour-popover")).toContainText("3 of 10");
+
+    // 3. Skip / pause mid-tour shows Resume pill
+    await page.locator(".athenia-tour-skip-btn").click();
+    await expect(page.getByText(/Tour paused \(3\/10\)/i)).toBeVisible();
+
+    // 4. Contextual Page Tour from header "Take a Tour" menu on /documents
+    await page.getByRole("button", { name: /Guided tours and help/i }).click();
+    await page.getByRole("menuitem", { name: /Document Library Tour/i }).click();
+    await expect(page.locator(".athenia-tour-popover")).toBeVisible();
+    await expect(page.locator(".athenia-tour-popover")).toContainText("Upload Course PDFs");
+    await page.locator(".athenia-tour-skip-btn").click();
+
+    expect(errors).toEqual([]);
   });
 
   test("Mobile layout has zero horizontal overflow across Documents, Gamification, and Notifications", async ({ page }) => {

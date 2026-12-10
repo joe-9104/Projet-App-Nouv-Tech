@@ -227,6 +227,7 @@ export function KnowledgeMapView({
         }
       />
 
+      <div data-tour="kmap-main" className="flex flex-col gap-6">
       {/* Filter & Search Toolbar */}
       <Enter
         delay={0.02}
@@ -479,6 +480,7 @@ export function KnowledgeMapView({
           </div>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }

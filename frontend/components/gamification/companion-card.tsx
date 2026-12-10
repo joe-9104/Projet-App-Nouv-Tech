@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { motion } from "motion/react";
 import {
-  BookOpen,
+  ArrowUpRight,
   Check,
   Coffee,
   Crosshair,
   Heart,
   Lock,
+  MessageSquareQuote,
   RotateCcw,
   Sparkles,
   Target,
@@ -42,12 +43,13 @@ const COMPANION_ACTIONS: {
   action: CompanionActionType;
   label: string;
   hint: string;
-  icon: typeof BookOpen;
+  icon: typeof MessageSquareQuote;
+  navigates?: boolean;
 }[] = [
-  { action: "study", label: "Study together", hint: "Focus +8 · Energy −6", icon: BookOpen },
-  { action: "train", label: "Train focus", hint: "Focus +10 · Energy −8", icon: Target },
-  { action: "rest", label: "Rest", hint: "Energy +14 · Calm recovery", icon: Coffee },
-  { action: "celebrate", label: "Celebrate progress", hint: "Happiness +12", icon: Sparkles },
+  { action: "encourage", label: "Encourage", hint: "Scholarly tip", icon: MessageSquareQuote },
+  { action: "train", label: "Train", hint: "Start a quiz", icon: Target, navigates: true },
+  { action: "celebrate", label: "Celebrate", hint: "React to milestones", icon: Sparkles },
+  { action: "rest", label: "Rest", hint: "Calm resting pose", icon: Coffee },
 ];
 
 export interface CompanionCardProps {
@@ -196,7 +198,7 @@ export function CompanionCard({
               <p className="eyebrow">Scholar Companion</p>
               {lastReaction && (
                 <span className="font-mono text-[11px] text-gold-ink">
-                  {lastReaction.deltaSummary}
+                  {lastReaction.note}
                 </span>
               )}
             </div>
@@ -257,12 +259,14 @@ export function CompanionCard({
             <div className="mb-2.5 flex items-center justify-between gap-2">
               <h3 className="text-[13px] font-semibold text-fg">Interact with Minerva</h3>
               <span className="text-[11px] text-fg-3">
-                Updates local vitality only · XP is earned solely from study &amp; quizzes
+                XP is awarded solely from verified learning activities
               </span>
             </div>
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              {COMPANION_ACTIONS.map(({ action, label, hint, icon: Icon }) => {
+              {COMPANION_ACTIONS.map(({ action, label, hint, icon: Icon, navigates }) => {
                 const isLast = lastReaction?.action === action;
+                const displayLabel =
+                  action === "rest" && companion.mood === "resting" ? "Wake up" : label;
                 return (
                   <Button
                     key={action}
@@ -271,19 +275,20 @@ export function CompanionCard({
                     loading={busyAction === action}
                     disabled={busyAction !== null && busyAction !== action}
                     onClick={() => handleAction(action)}
-                    className="h-auto min-h-11 justify-between px-3.5 py-2.5 text-left"
+                    className="h-auto min-h-11 justify-between px-3.5 py-2.5 text-left transition-transform active:scale-[0.99]"
                   >
                     <span className="inline-flex items-center gap-2 font-medium">
                       <Icon className={cn("size-4", isLast ? "text-gold" : "text-fg-2")} aria-hidden />
-                      {label}
+                      {displayLabel}
                     </span>
                     <span
                       className={cn(
-                        "font-mono text-[10px]",
+                        "inline-flex items-center gap-1 font-mono text-[10px]",
                         isLast ? "text-white/75" : "text-fg-3",
                       )}
                     >
                       {hint}
+                      {navigates && <ArrowUpRight className="size-3" aria-hidden />}
                     </span>
                   </Button>
                 );

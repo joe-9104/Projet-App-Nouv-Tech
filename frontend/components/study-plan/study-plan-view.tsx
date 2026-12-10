@@ -157,11 +157,12 @@ export function StudyPlanView({
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
       {plan.isPreview && <PreviewBanner feature="recommendations" />}
 
-      <PageHeader
-        eyebrow="Intelligence · Adaptive Study Engine"
-        title="Personalized Study Plan"
-        description={summaryParts}
-        actions={
+      <div data-tour="study-plan-header">
+        <PageHeader
+          eyebrow="Intelligence · Adaptive Study Engine"
+          title="Personalized Study Plan"
+          description={summaryParts}
+          actions={
           <>
             {plan.hasLocalChanges && (
               <Button variant="ghost" size="sm" onClick={handleResetLocal}>
@@ -187,8 +188,10 @@ export function StudyPlanView({
           </>
         }
       />
+      </div>
 
       {/* Filter Bar: Upcoming / Completed / All + Course + Priority */}
+      <div data-tour="study-plan-main" className="flex flex-col gap-6">
       <Enter
         delay={0.02}
         className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-3.5 shadow-xs md:flex-row md:items-center md:justify-between"
@@ -362,6 +365,7 @@ export function StudyPlanView({
             onToggleObjective={plan.toggleObjective}
           />
         </Enter>
+      </div>
       </div>
     </div>
   );

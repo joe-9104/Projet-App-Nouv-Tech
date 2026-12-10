@@ -354,40 +354,83 @@ export const previewGamificationSnapshot: GamificationSnapshot = {
   ],
 };
 
-export const zeroHistoryGamificationSnapshot: GamificationSnapshot = {
-  xp: {
-    totalXp: 0,
-    level: 1,
-    levelTitle: "Hatchling Scribe",
-    currentLevelXp: 0,
-    nextLevelXp: 250,
-    transactions: [],
-  },
-  streak: {
-    currentStreak: 0,
-    longestStreak: 0,
-    dailyGoalMinutes: 45,
-    todayMinutes: 0,
-    week: ZERO_HISTORY_WEEK,
-  },
-  companion: {
-    name: "Minerva",
-    species: "Scholar Owl",
-    level: 1,
-    title: "Hatchling Scribe",
-    mood: "curious",
-    energy: 80,
-    happiness: 76,
-    focus: 72,
-    message:
-      "Welcome to your study desk. Upload a course PDF or complete your first concept check whenever you are ready—we will build your cadence from scratch.",
-    lastInteractionAt: null,
-  },
-  badges: BASE_BADGES.map((badge) => ({
-    ...badge,
-    unlocked: false,
-    unlockedAt: null,
-    progressCurrent: 0,
-  })),
-  recentEvents: [],
-};
+const DAY_SHORTS: WeeklyStreakDay["dayShort"][] = [
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+  "Sun",
+];
+
+/**
+ * Builds an honest zero-activity Monday–Sunday week anchored to the actual current date.
+ * Past days with no logged activity are marked "upcoming" in zero-history mode so new
+ * students are never shamed with "missed" days before their first session.
+ */
+export function buildCurrentZeroWeek(goalMinutes = 45): WeeklyStreakDay[] {
+  const now = new Date();
+  const jsDay = now.getDay(); // 0 = Sun, 1 = Mon ... 6 = Sat
+  const mondayOffset = jsDay === 0 ? -6 : 1 - jsDay;
+  const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate() + mondayOffset);
+  const todayIdx = jsDay === 0 ? 6 : jsDay - 1;
+
+  return DAY_SHORTS.map((dayShort, idx) => {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + idx);
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return {
+      dayShort,
+      dateIso: `${yyyy}-${mm}-${dd}`,
+      minutesStudied: 0,
+      goalMinutes,
+      status: idx === todayIdx ? "today" : "upcoming",
+    };
+  });
+}
+
+export function buildZeroHistoryGamificationSnapshot(): GamificationSnapshot {
+  return {
+    xp: {
+      totalXp: 0,
+      level: 1,
+      levelTitle: "Hatchling Scribe",
+      currentLevelXp: 0,
+      nextLevelXp: 250,
+      transactions: [],
+    },
+    streak: {
+      currentStreak: 0,
+      longestStreak: 0,
+      dailyGoalMinutes: 45,
+      todayMinutes: 0,
+      week: buildCurrentZeroWeek(45),
+    },
+    companion: {
+      name: "Minerva",
+      species: "Scholar Owl",
+      level: 1,
+      title: "Hatchling Scribe",
+      mood: "curious",
+      energy: 100,
+      happiness: 100,
+      focus: 100,
+      message:
+        "Your learning journey starts here. Complete a quiz or study from an indexed PDF to begin earning verified XP and evolving together.",
+      lastInteractionAt: null,
+    },
+    badges: BASE_BADGES.map((badge) => ({
+      ...badge,
+      unlocked: false,
+      unlockedAt: null,
+      progressCurrent: 0,
+    })),
+    recentEvents: [],
+    completedActivitiesCount: 0,
+  };
+}
+
+export const zeroHistoryGamificationSnapshot: GamificationSnapshot =
+  buildZeroHistoryGamificationSnapshot();
