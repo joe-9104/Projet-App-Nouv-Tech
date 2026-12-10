@@ -1,13 +1,19 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "motion/react";
 import {
   ArrowRight,
+  Award,
   BookOpen,
   CheckCircle2,
+  Compass,
   History,
   Sparkles,
+  TrendingUp,
+  Trophy,
   XCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,13 +23,138 @@ import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { Enter } from "@/components/motion";
 import { quizzesApi } from "@/features/quizzes/quizzes.api";
 import { analyticsApi, type BackendLearningObservation } from "@/features/analytics/analytics.api";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate } from "@/lib/utils";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
+
+function useAnimatedNumber(target: number, durationMs = 750) {
+  const reduced = useReducedMotion();
+  const [value, setValue] = useState(reduced ? target : 0);
+
+  useEffect(() => {
+    if (reduced) {
+      setValue(target);
+      return;
+    }
+    let rafId = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const elapsed = now - start;
+      const t = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - t, 3);
+      setValue(Math.round(target * eased));
+      if (t < 1) {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(rafId);
+  }, [target, durationMs, reduced]);
+
+  return value;
+}
+
+interface PerformanceTier {
+  label: string;
+  message: string;
+  tone: "perfect" | "excellent" | "keep-learning" | "supportive";
+  accentRing: string;
+  badgeTone: "gold" | "success" | "neutral";
+}
+
+function getPerformanceTier(scorePct: number): PerformanceTier {
+  if (scorePct === 100) {
+    return {
+      label: "Perfect Score",
+      message: "Outstanding! You've mastered this topic.",
+      tone: "perfect",
+      accentRing: "#27866B",
+      badgeTone: "gold",
+    };
+  }
+  if (scorePct >= 80) {
+    return {
+      label: "Excellent",
+      message: "Excellent work! You're making great progress.",
+      tone: "excellent",
+      accentRing: "#27866B",
+      badgeTone: "success",
+    };
+  }
+  if (scorePct >= 50) {
+    return {
+      label: "Keep Learning",
+      message: "Good effort! Let's strengthen a few concepts.",
+      tone: "keep-learning",
+      accentRing: "#F5B91B",
+      badgeTone: "gold",
+    };
+  }
+  return {
+    label: "Building Foundations",
+    message: "Every attempt helps you improve. Let's review the concepts together.",
+    tone: "supportive",
+    accentRing: "#D49A37",
+    badgeTone: "neutral",
+  };
+}
+
+const CELEBRATION_PARTICLES = [
+  { x: -110, y: -58, r: 5, color: "#F5B91B", delay: 0.05 },
+  { x: -82, y: -76, r: 4, color: "#27866B", delay: 0.1 },
+  { x: -54, y: -64, r: 4.5, color: "#D9A441", delay: 0.08 },
+  { x: -24, y: -82, r: 3.5, color: "#F5B91B", delay: 0.12 },
+  { x: 18, y: -80, r: 4.5, color: "#27866B", delay: 0.06 },
+  { x: 52, y: -68, r: 5, color: "#F5B91B", delay: 0.11 },
+  { x: 86, y: -74, r: 4, color: "#D9A441", delay: 0.09 },
+  { x: 114, y: -52, r: 4.5, color: "#27866B", delay: 0.07 },
+  { x: -96, y: 26, r: 3.5, color: "#D9A441", delay: 0.14 },
+  { x: 98, y: 24, r: 4, color: "#F5B91B", delay: 0.15 },
+  { x: -66, y: -32, r: 3, color: "#27866B", delay: 0.13 },
+  { x: 68, y: -28, r: 3.5, color: "#D9A441", delay: 0.12 },
+];
+
+function SubtleCelebrationBurst() {
+  const reduced = useReducedMotion();
+  if (reduced) return null;
+
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      <div className="relative mx-auto mt-16 size-1">
+        {CELEBRATION_PARTICLES.map((p, idx) => (
+          <motion.span
+            key={idx}
+            initial={{ x: 0, y: 0, scale: 0, opacity: 0 }}
+            animate={{
+              x: p.x,
+              y: [0, p.y, p.y + 18],
+              scale: [0, 1, 0.75],
+              opacity: [0, 0.9, 0],
+            }}
+            transition={{
+              duration: 1.25,
+              delay: p.delay,
+              ease: EASE,
+            }}
+            style={{
+              width: p.r * 2,
+              height: p.r * 2,
+              backgroundColor: p.color,
+            }}
+            className="absolute block rounded-full"
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 export function QuizResultsClient({
   initialAttemptId,
 }: {
   initialAttemptId?: string;
 }) {
+  const reduced = useReducedMotion();
   const historyQuery = useQuery({
     queryKey: ["quizzes", "history"],
     queryFn: quizzesApi.history,
@@ -57,10 +188,22 @@ export function QuizResultsClient({
     obsByQuestion.set(obs.question_id, list);
   }
 
+  const attempt = detailQuery.data ?? null;
+  const scorePct = attempt ? Math.round(attempt.score) : 0;
+  const animatedScore = useAnimatedNumber(scorePct, 820);
+  const animatedCorrect = useAnimatedNumber(attempt?.correct_count ?? 0, 680);
+
+  // Only display XP if the backend genuinely returns an xp_earned field (never fabricate XP)
+  const backendXp =
+    attempt && "xp_earned" in attempt && typeof (attempt as { xp_earned?: unknown }).xp_earned === "number"
+      ? (attempt as { xp_earned: number }).xp_earned
+      : null;
+  const animatedXp = useAnimatedNumber(backendXp ?? 0, 760);
+
   if (historyQuery.isLoading || (targetAttemptId && detailQuery.isLoading)) {
     return (
       <div className="mx-auto w-full max-w-[1040px] space-y-6 px-4 py-8 sm:px-8">
-        <Skeleton className="h-24 w-full rounded-xl" />
+        <Skeleton className="h-44 w-full rounded-xl" />
         <Skeleton className="h-48 w-full rounded-xl" />
       </div>
     );
@@ -80,8 +223,6 @@ export function QuizResultsClient({
       </div>
     );
   }
-
-  const attempt = detailQuery.data ?? null;
 
   if (!attempt) {
     return (
@@ -110,8 +251,20 @@ export function QuizResultsClient({
     );
   }
 
-  const scorePct = Math.round(attempt.score);
+  const tier = getPerformanceTier(scorePct);
   const incorrectCount = Math.max(0, attempt.total_questions - attempt.correct_count);
+  const showCelebration = scorePct >= 95;
+  const TierIcon =
+    tier.tone === "perfect"
+      ? Trophy
+      : tier.tone === "excellent"
+        ? Award
+        : tier.tone === "keep-learning"
+          ? TrendingUp
+          : Compass;
+
+  const ringRadius = 46;
+  const ringCircumference = 2 * Math.PI * ringRadius;
 
   return (
     <div className="mx-auto w-full max-w-[1040px] space-y-7 px-4 py-6 sm:px-8 sm:py-8">
@@ -143,27 +296,100 @@ export function QuizResultsClient({
         />
       </Enter>
 
-      {/* Score Summary Ribbon */}
-      <Surface className="overflow-hidden">
-        <div className="grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <div className="p-5">
-            <p className="text-xs font-medium text-fg-2">Overall Score</p>
-            <p className="mt-1.5 font-mono text-3xl font-semibold tabular text-fg">{scorePct}%</p>
+      {/* Animated Executive Score Hero */}
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.34, ease: EASE }}
+      >
+        <Surface className="relative overflow-hidden p-6 sm:p-7">
+          {showCelebration && <SubtleCelebrationBurst />}
+
+          <div className="relative flex flex-col items-center gap-6 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
+              {/* Animated circular score gauge */}
+              <div className="relative flex size-28 shrink-0 items-center justify-center">
+                <svg viewBox="0 0 108 108" className="size-28 -rotate-90" aria-hidden="true">
+                  <circle
+                    cx="54"
+                    cy="54"
+                    r={ringRadius}
+                    fill="none"
+                    stroke="#EEEEEC"
+                    strokeWidth="7"
+                  />
+                  <motion.circle
+                    cx="54"
+                    cy="54"
+                    r={ringRadius}
+                    fill="none"
+                    stroke={tier.accentRing}
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeDasharray={ringCircumference}
+                    initial={{ strokeDashoffset: ringCircumference }}
+                    animate={{
+                      strokeDashoffset: ringCircumference * (1 - scorePct / 100),
+                    }}
+                    transition={reduced ? { duration: 0 } : { duration: 0.9, ease: EASE }}
+                  />
+                </svg>
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className="font-mono text-2xl font-semibold tabular text-fg">
+                    {animatedScore}%
+                  </span>
+                  <span className="font-mono text-[11px] tabular text-fg-3">
+                    {animatedCorrect}/{attempt.total_questions}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+                  <Badge tone={tier.badgeTone} className="gap-1">
+                    <TierIcon className="size-3.5" aria-hidden />
+                    {tier.label}
+                  </Badge>
+                  {backendXp !== null && (
+                    <Badge tone="gold" className="font-mono tabular">
+                      +{animatedXp} XP
+                    </Badge>
+                  )}
+                </div>
+                <h2 className="text-xl font-semibold tracking-[-0.02em] text-fg sm:text-[22px]">
+                  {tier.message}
+                </h2>
+                <p className="max-w-lg text-sm text-fg-2">
+                  You answered <strong className="font-semibold text-fg">{attempt.correct_count}</strong> of{" "}
+                  <strong className="font-semibold text-fg">{attempt.total_questions}</strong> questions correctly.
+                  {incorrectCount > 0
+                    ? ` Review the ${incorrectCount} ${incorrectCount === 1 ? "item" : "items"} below to lock in the concepts.`
+                    : " Every concept in this evaluation was verified cleanly."}
+                </p>
+              </div>
+            </div>
           </div>
-          <div className="p-5">
-            <p className="text-xs font-medium text-fg-2">Correct Answers</p>
-            <p className="mt-1.5 font-mono text-3xl font-semibold tabular text-success">
-              {attempt.correct_count} / {attempt.total_questions}
-            </p>
+
+          {/* Animated completion accuracy bar */}
+          <div className="mt-6 space-y-1.5 border-t border-line-subtle pt-4">
+            <div className="flex items-center justify-between text-xs text-fg-2">
+              <span>Evaluation accuracy</span>
+              <span className="font-mono font-medium tabular text-fg">
+                {attempt.correct_count} correct · {incorrectCount} to review
+              </span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
+              <motion.div
+                className="h-full rounded-full"
+                style={{ backgroundColor: tier.accentRing }}
+                initial={{ width: "0%" }}
+                animate={{ width: `${Math.max(2, scorePct)}%` }}
+                transition={reduced ? { duration: 0 } : { duration: 0.85, ease: EASE }}
+              />
+            </div>
           </div>
-          <div className="p-5">
-            <p className="text-xs font-medium text-fg-2">To Review</p>
-            <p className="mt-1.5 font-mono text-3xl font-semibold tabular text-danger-ink">
-              {incorrectCount}
-            </p>
-          </div>
-        </div>
-      </Surface>
+        </Surface>
+      </motion.div>
 
       {/* Detailed Question-by-Question Corrections */}
       <Surface className="p-6">
@@ -177,7 +403,13 @@ export function QuizResultsClient({
             const selectedSet = new Set(item.selected_choice_ids);
             const correctSet = new Set(item.correct_choice_ids);
             return (
-              <div key={item.question_id} className="rounded-xl border border-line bg-canvas/50 p-4">
+              <motion.div
+                key={item.question_id}
+                initial={reduced ? undefined : { opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.24, delay: Math.min(idx * 0.04, 0.28), ease: EASE }}
+                className="rounded-xl border border-line bg-canvas/50 p-4"
+              >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="font-mono text-xs font-semibold text-fg-3">Q{idx + 1}</span>
@@ -208,13 +440,14 @@ export function QuizResultsClient({
                     return (
                       <div
                         key={opt.id}
-                        className={`flex items-center justify-between rounded-lg border px-3 py-2 text-xs ${
+                        className={cn(
+                          "flex items-center justify-between rounded-lg border px-3 py-2 text-xs",
                           isCorrect
-                            ? "border-success/40 bg-success/10 text-fg"
+                            ? "border-[#b5dccf] bg-success-bg/70 text-fg"
                             : isSelected
-                              ? "border-danger/40 bg-danger/10 text-fg"
-                              : "border-line-subtle bg-surface text-fg-2"
-                        }`}
+                              ? "border-[#e6bab5] bg-danger-bg/70 text-fg"
+                              : "border-line-subtle bg-surface text-fg-2",
+                        )}
                       >
                         <span>{opt.text}</span>
                         <div className="flex items-center gap-1.5 font-mono text-[11px]">
@@ -280,7 +513,7 @@ export function QuizResultsClient({
                     </Button>
                   </div>
                 )}
-              </div>
+              </motion.div>
             );
           })}
         </div>

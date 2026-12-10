@@ -1,0 +1,217 @@
+/* ──────────────────────────────────────────────────────────────
+   Athenia Custom Driver.js Theme
+   Preserves Athenia's black-and-gold academic SaaS identity.
+   ────────────────────────────────────────────────────────────── */
+
+.driver-overlay {
+  fill: #111214;
+}
+
+.driver-popover.athenia-tour-popover {
+  background-color: #ffffff;
+  color: #191a1d;
+  border: 1px solid #e5e5e2;
+  border-radius: 14px;
+  padding: 18px 20px 16px;
+  max-width: 360px;
+  min-width: 280px;
+  box-shadow:
+    0 20px 44px -12px rgba(17, 18, 20, 0.24),
+    0 4px 12px -2px rgba(17, 18, 20, 0.08);
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-arrow {
+  border-width: 6px;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-arrow-side-left {
+  border-left-color: #ffffff;
+}
+.driver-popover.athenia-tour-popover .driver-popover-arrow-side-right {
+  border-right-color: #ffffff;
+}
+.driver-popover.athenia-tour-popover .driver-popover-arrow-side-top {
+  border-top-color: #ffffff;
+}
+.driver-popover.athenia-tour-popover .driver-popover-arrow-side-bottom {
+  border-bottom-color: #ffffff;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-close-btn {
+  top: 12px;
+  right: 12px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  color: #737780;
+  font-size: 18px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-close-btn:hover {
+  background-color: #f1f2f3;
+  color: #191a1d;
+}
+
+.driver-popover.athenia-tour-popover .athenia-tour-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #8a6412;
+  background-color: #fff8e6;
+  border: 1px solid #eed58f;
+  border-radius: 9999px;
+  padding: 2px 8px;
+  margin-bottom: 10px;
+}
+
+.driver-popover.athenia-tour-popover .athenia-tour-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #f5b91b;
+  flex-shrink: 0;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-title {
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.015em;
+  color: #191a1d;
+  padding-right: 26px;
+  margin: 0;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-description {
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  font-size: 13px;
+  line-height: 1.55;
+  color: #555962;
+  margin-top: 8px;
+  margin-bottom: 0;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #eeeeec;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-progress-text {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11px;
+  font-weight: 500;
+  color: #737780;
+  font-variant-numeric: tabular-nums;
+}
+
+.driver-popover.athenia-tour-popover .driver-popover-navigation-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.driver-popover.athenia-tour-popover button.driver-popover-prev-btn,
+.driver-popover.athenia-tour-popover button.driver-popover-next-btn,
+.driver-popover.athenia-tour-popover button.athenia-tour-skip-btn {
+  font-family: var(--font-sans, ui-sans-serif, system-ui, sans-serif);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1;
+  border-radius: 8px;
+  padding: 8px 12px;
+  min-height: 32px;
+  text-shadow: none;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease, transform 120ms ease;
+}
+
+.driver-popover.athenia-tour-popover button.driver-popover-prev-btn {
+  background-color: #ffffff;
+  color: #191a1d;
+  border: 1px solid #e5e5e2;
+}
+
+.driver-popover.athenia-tour-popover button.driver-popover-prev-btn:hover {
+  background-color: #f7f7f5;
+  border-color: #d2d2ce;
+}
+
+.driver-popover.athenia-tour-popover button.driver-popover-next-btn {
+  background-color: #111214;
+  color: #ffffff;
+  border: 1px solid #111214;
+}
+
+.driver-popover.athenia-tour-popover button.driver-popover-next-btn:hover {
+  background-color: #25272b;
+  border-color: #25272b;
+}
+
+.driver-popover.athenia-tour-popover button.driver-popover-prev-btn:focus-visible,
+.driver-popover.athenia-tour-popover button.driver-popover-next-btn:focus-visible,
+.driver-popover.athenia-tour-popover button.driver-popover-close-btn:focus-visible,
+.driver-popover.athenia-tour-popover button.athenia-tour-skip-btn:focus-visible {
+  outline: 2px solid #f5b91b;
+  outline-offset: 2px;
+}
+
+.driver-popover.athenia-tour-popover .athenia-tour-skip-row {
+  margin-top: 10px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.driver-popover.athenia-tour-popover button.athenia-tour-skip-btn {
+  background: transparent;
+  border: none;
+  color: #737780;
+  padding: 2px 4px;
+  min-height: 24px;
+  font-size: 11px;
+}
+
+.driver-popover.athenia-tour-popover button.athenia-tour-skip-btn:hover {
+  color: #191a1d;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Mobile compact bottom-friendly layout */
+@media (max-width: 640px) {
+  .driver-popover.athenia-tour-popover {
+    max-width: calc(100vw - 24px);
+    min-width: 0;
+    padding: 16px;
+  }
+
+  .driver-popover.athenia-tour-popover button.driver-popover-prev-btn,
+  .driver-popover.athenia-tour-popover button.driver-popover-next-btn {
+    min-height: 36px;
+    padding: 9px 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .driver-popover.athenia-tour-popover,
+  .driver-popover.athenia-tour-popover button {
+    transition: none !important;
+    animation: none !important;
+  }
+}

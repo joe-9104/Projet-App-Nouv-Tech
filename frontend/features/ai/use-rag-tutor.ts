@@ -2,19 +2,41 @@
 
 import { useCallback, useState } from "react";
 import { documentsApi } from "@/features/documents/documents.api";
+import { api } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 import type { SearchVisualAsset } from "@/types/api";
-import { generateDemoResponse } from "./demo-document";
 import {
   formatCitationLabel,
-  isDemoDocument,
   type QuickActionKind,
   type WorkspaceCitation,
   type WorkspaceMessage,
   type WorkspacePassage,
   type WorkspaceVisualAsset,
 } from "./workspace-types";
-import { api } from "@/lib/api/client";
+
+export type TutorLoadingStage = "understanding" | "generating" | null;
+
+interface GenerationRequestResponse {
+  id: string;
+  kind: "summary" | "explanation";
+  query: string;
+  status: string;
+  retrieval_status: string | null;
+  attempts: number;
+  content: {
+    title?: string;
+    body: string;
+    sources: Array<{
+      tag: string;
+      passage_ref: string;
+      document_id?: string | null;
+      page_start: number | null;
+      page_end: number | null;
+      chapter: string | null;
+    }>;
+  } | null;
+}
+
 function parseVisualAssets(documentId: string, rawAssets: SearchVisualAsset[] | undefined): WorkspaceVisualAsset[] {
   if (!Array.isArray(rawAssets)) return [];
   const list: WorkspaceVisualAsset[] = [];
@@ -33,49 +55,31 @@ function parseVisualAssets(documentId: string, rawAssets: SearchVisualAsset[] | 
   return list;
 }
 
-function buildRagSummary(
-  status: string | undefined,
-  count: number,
-  scopedPage: number | null | undefined,
-): string {
-  if (status === "not_indexed") {
-    return "This document has not been indexed into searchable vector chunks yet. Index the extracted document below to enable semantic passage retrieval.";
+function resolveGenerationKind(prompt: string, actionKind?: QuickActionKind): "summary" | "explanation" {
+  if (actionKind === "summarize" || actionKind === "notes") return "summary";
+  if (/\b(summar|résum|resum|fiche|takeaway|overview|recap|synthes)/i.test(prompt)) {
+    return "summary";
   }
-  if (status === "no_results") {
-    return scopedPage
-      ? `No indexed passages matched on Page ${scopedPage}. Try disabling "Scope to Page ${scopedPage}" to search across the entire document.`
-      : "No indexed text chunks were found for this range in the document.";
-  }
-  if (status === "insufficient_results" || count === 0) {
-    return scopedPage
-      ? `No passages on Page ${scopedPage} cleared the semantic relevance threshold for this query. Try broadening your phrasing or searching all pages.`
-      : "No passages cleared the semantic relevance threshold for this query. Try using specific terminology, theorem names, or symbols from the course.";
-  }
-  return `Retrieved ${count} grounded ${count === 1 ? "passage" : "passages"}${scopedPage ? ` scoped to Page ${scopedPage}` : " across your document"}, ranked by semantic cosine similarity.`;
+  return "explanation";
 }
 
 function buildFollowUps(passages: WorkspacePassage[], scopedPage: number | null | undefined): string[] {
   const suggestions: string[] = [];
   const first = passages[0];
   if (first?.source.section_title) {
-    suggestions.push(`Key definitions in ${first.source.section_title}`);
+    suggestions.push(`Explain the key concepts in ${first.source.section_title}`);
   }
-  if (first) {
-    const p = Math.max(1, first.source.page_start || 1);
-    suggestions.push(`Core equations and assumptions on Page ${p}`);
-  }
+  suggestions.push("Summarize the main takeaways of this course");
   if (scopedPage) {
-    suggestions.push("Search across the full document without page filter");
-  } else if (passages.length > 1) {
-    const secondPage = Math.max(1, passages[1].source.page_start || 1);
-    suggestions.push(`Related proofs and examples on Page ${secondPage}`);
+    suggestions.push("Explain the full document without page filter");
+  } else {
+    suggestions.push("Explain the main definitions in simpler words");
   }
   return suggestions.slice(0, 3);
 }
 
 export interface SubmitTutorQueryInput {
   prompt: string;
-  /** Underlying retrieval query sent to POST /api/documents/search/ (defaults to prompt + quotedPassage) */
   retrievalQuery?: string;
   actionKind?: QuickActionKind;
   scopedPage?: number | null;
@@ -93,8 +97,8 @@ export function useRagTutor({
   replaceLastAssistant: (msg: WorkspaceMessage) => void;
 }) {
   const [isSearching, setIsSearching] = useState(false);
+  const [loadingStage, setLoadingStage] = useState<TutorLoadingStage>(null);
   const [lastRequest, setLastRequest] = useState<SubmitTutorQueryInput | null>(null);
-  const isDemo = isDemoDocument(documentId);
 
   const submitQuery = useCallback(
     async (input: SubmitTutorQueryInput) => {
@@ -117,6 +121,11 @@ export function useRagTutor({
       }
 
       setIsSearching(true);
+      setLoadingStage("understanding");
+
+      const stageTimer = window.setTimeout(() => {
+        setLoadingStage("generating");
+      }, 900);
 
       const writeAssistant = (msg: WorkspaceMessage) => {
         if (input.replaceLast) replaceLastAssistant(msg);
@@ -124,146 +133,152 @@ export function useRagTutor({
       };
 
       try {
-        if (isDemo) {
-          // Brief deliberate cadence for natural interactive preview feel
-          await new Promise((r) => setTimeout(r, 340));
-          const generated = generateDemoResponse({
-            prompt: cleanPrompt,
-            actionKind: input.actionKind,
-            scopedPage: input.scopedPage,
-            quotedPassage: input.quotedPassage,
-          });
-          writeAssistant({
-            id: `ast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-            role: "assistant",
-            createdAt: new Date().toISOString(),
-            ...generated,
-          });
-          return;
-        }
-
-        // REAL BACKEND PATH: 100% live POST /api/documents/search/
-        const effectiveQuery = (
-          input.retrievalQuery ??
-          (input.quotedPassage ? `${cleanPrompt}\n${input.quotedPassage.text.slice(0, 400)}` : cleanPrompt)
-        ).trim();
-
         const pageRange =
           typeof input.scopedPage === "number" && input.scopedPage >= 1
             ? { start: input.scopedPage, end: input.scopedPage }
             : undefined;
-        
-        const isFreeQuestion = !input.actionKind || input.actionKind === "ask";
-        if (isFreeQuestion) {
-          try {
-            const gen = await api.post<{
-              status: string;
-              content: {
-                body: string;
-                sources: {
-                  tag: string;
-                  passage_ref: string;
-                  page_start: number | null;
-                  page_end: number | null;
-                  chapter: string | null;
-                }[];
-              } | null;
-            }>("/generation/requests/", {
-              kind: "explanation",
-              query: input.quotedPassage
-                ? `${cleanPrompt}\n\n${input.quotedPassage.text.slice(0, 1200)}`
-                : cleanPrompt,
-              scope: { document_ids: [documentId], ...(pageRange ? { page_range: pageRange } : {}) },
-            });
 
-            if (gen.status === "succeeded" && gen.content?.body) {
-              const seen = new Set<string>();
-              const citations: WorkspaceCitation[] = [];
-              for (const s of gen.content.sources) {
-                const pageStart = Math.max(1, s.page_start ?? 1);
-                const pageEnd = Math.max(pageStart, s.page_end ?? pageStart);
-                const key = `${pageStart}-${pageEnd}-${s.chapter ?? ""}`;
+        const generationKind = resolveGenerationKind(cleanPrompt, input.actionKind);
+        const generationQuery = input.quotedPassage
+          ? `${cleanPrompt}\n\nQuoted passage (Page ${input.quotedPassage.pageNumber}):\n${input.quotedPassage.text.slice(0, 1200)}`
+          : cleanPrompt;
+
+        const searchQuery = (
+          input.retrievalQuery ??
+          (input.quotedPassage ? `${cleanPrompt}\n${input.quotedPassage.text.slice(0, 400)}` : cleanPrompt)
+        ).trim();
+
+        // Run real LLM generation + RAG context retrieval in parallel so the student gets
+        // a synthesized AI answer AND collapsible source transparency.
+        const [genResult, searchResult] = await Promise.allSettled([
+          api.post<GenerationRequestResponse>("/generation/requests/", {
+            kind: generationKind,
+            query: generationQuery,
+            scope: {
+              document_ids: [documentId],
+              ...(pageRange ? { page_range: pageRange } : {}),
+            },
+          }),
+          documentsApi.search({
+            document_id: documentId,
+            query: searchQuery,
+            page_range: pageRange,
+            top_k: 5,
+          }),
+        ]);
+
+        const passages: WorkspacePassage[] =
+          searchResult.status === "fulfilled"
+            ? (searchResult.value.results ?? []).map((chunk) => ({
+                chunkId: chunk.chunk_id,
+                text: chunk.text,
+                relevanceScore: chunk.relevance_score,
+                source: chunk.source,
+                visualAssets: parseVisualAssets(documentId, chunk.visual_assets),
+              }))
+            : [];
+
+        const searchStatus = searchResult.status === "fulfilled" ? searchResult.value.status : undefined;
+
+        if (genResult.status === "fulfilled") {
+          const gen = genResult.value;
+
+          if (gen.status === "succeeded" && gen.content?.body) {
+            const seen = new Set<string>();
+            const citations: WorkspaceCitation[] = [];
+
+            for (const s of gen.content.sources ?? []) {
+              const pageStart = Math.max(1, s.page_start ?? 1);
+              const pageEnd = Math.max(pageStart, s.page_end ?? pageStart);
+              const key = `${pageStart}-${pageEnd}-${s.chapter ?? ""}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              citations.push({
+                id: `cite-${s.tag}-${s.passage_ref}`,
+                label: formatCitationLabel({ page_start: pageStart, page_end: pageEnd, section_title: s.chapter }),
+                pageStart,
+                pageEnd,
+                sectionTitle: s.chapter,
+                snippet: "",
+              });
+            }
+
+            // Fallback to passage citations if generation sources were empty
+            if (citations.length === 0) {
+              for (const p of passages) {
+                const pageStart = Math.max(1, p.source.page_start || 1);
+                const pageEnd = Math.max(pageStart, p.source.page_end || pageStart);
+                const key = `${pageStart}-${pageEnd}-${p.source.section_title ?? ""}`;
                 if (seen.has(key)) continue;
                 seen.add(key);
                 citations.push({
-                  id: `cite-${s.tag}-${s.passage_ref}`,
-                  label: formatCitationLabel({ page_start: pageStart, page_end: pageEnd, section_title: s.chapter }),
+                  id: `cite-${p.chunkId}`,
+                  label: formatCitationLabel(p.source),
                   pageStart,
                   pageEnd,
-                  sectionTitle: s.chapter,
-                  snippet: "",
+                  sectionTitle: p.source.section_title,
+                  snippet: p.text.slice(0, 180),
+                  chunkId: p.chunkId,
                 });
               }
-
-              writeAssistant({
-                id: `ast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                role: "assistant",
-                mode: "rag",
-                createdAt: new Date().toISOString(),
-                content: gen.content.body,
-                citations,
-                scopedPage: input.scopedPage ?? null,
-              });
-              return;
             }
-          } catch {
-            // le LLM a échoué : on retombe sur la recherche de passages ci-dessous
+
+            const titleLine =
+              gen.content.title && !gen.content.body.trimStart().startsWith("#")
+                ? `## ${gen.content.title.trim()}\n\n`
+                : "";
+
+            writeAssistant({
+              id: `ast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              role: "assistant",
+              mode: "rag",
+              createdAt: new Date().toISOString(),
+              content: `${titleLine}${gen.content.body.trim()}`,
+              passages,
+              citations,
+              searchStatus,
+              scopedPage: input.scopedPage ?? null,
+              followUps: passages.length > 0 ? buildFollowUps(passages, input.scopedPage) : undefined,
+            });
+            return;
+          }
+
+          // Honest insufficient-evidence handling (never invent answers)
+          if (
+            gen.status === "insufficient_context" ||
+            gen.retrieval_status === "empty" ||
+            gen.retrieval_status === "insufficient" ||
+            searchStatus === "no_results" ||
+            searchStatus === "insufficient_results"
+          ) {
+            writeAssistant({
+              id: `ast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              role: "assistant",
+              mode: "rag",
+              createdAt: new Date().toISOString(),
+              content: input.scopedPage
+                ? `Page ${input.scopedPage} does not contain enough relevant information to answer this question accurately. Try turning off the page filter to search across the entire course.`
+                : "This document does not contain enough information matching that specific question. Try asking about a concept, definition, or chapter covered in your PDF (for example, \"Summarize the main ideas of this course\").",
+              passages,
+              citations: [],
+              searchStatus: gen.retrieval_status ?? searchStatus,
+              scopedPage: input.scopedPage ?? null,
+              followUps: [
+                "Summarize the main ideas of this course",
+                "What are the key definitions in this document?",
+              ],
+            });
+            return;
           }
         }
-        const response = await documentsApi.search({
-          document_id: documentId,
-          query: effectiveQuery,
-          page_range: pageRange,
-          top_k: 5,
-        });
 
-        const passages: WorkspacePassage[] = (response.results ?? []).map((chunk) => ({
-          chunkId: chunk.chunk_id,
-          text: chunk.text,
-          relevanceScore: chunk.relevance_score,
-          source: chunk.source,
-          visualAssets: parseVisualAssets(documentId, chunk.visual_assets),
-        }));
-
-        const seenCitations = new Set<string>();
-        const citations: WorkspaceCitation[] = [];
-        for (const p of passages) {
-          const label = formatCitationLabel(p.source);
-          const key = `${p.source.page_start}-${p.source.page_end}-${p.source.section_title ?? ""}`;
-          if (seenCitations.has(key)) continue;
-          seenCitations.add(key);
-          citations.push({
-            id: `cite-${p.chunkId}`,
-            label,
-            pageStart: Math.max(1, p.source.page_start || 1),
-            pageEnd: Math.max(1, p.source.page_end || p.source.page_start || 1),
-            sectionTitle: p.source.section_title,
-            snippet: p.text.slice(0, 180),
-            chunkId: p.chunkId,
-          });
-        }
-
-        writeAssistant({
-          id: `ast-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-          role: "assistant",
-          mode: "rag",
-          createdAt: new Date().toISOString(),
-          content: buildRagSummary(response.status, passages.length, input.scopedPage),
-          passages,
-          citations,
-          searchStatus: response.status,
-          scopedPage: input.scopedPage ?? null,
-          followUps: passages.length > 0 ? buildFollowUps(passages, input.scopedPage) : undefined,
-        });
-      } catch (err) {
-        // NEVER fake success or invent passages when the real API fails!
+        // Real error path if AI generation failed
+        const genErr = genResult.status === "rejected" ? genResult.reason : null;
         const message =
-          err instanceof ApiError
-            ? err.message
-            : err instanceof Error
-              ? err.message
-              : "Could not query document passages. Verify the backend server is reachable.";
-        const status = err instanceof ApiError ? err.status : undefined;
+          genErr instanceof ApiError
+            ? genErr.message
+            : "Athenia AI could not generate an answer right now. Please try again in a moment.";
+        const status = genErr instanceof ApiError ? genErr.status : undefined;
 
         writeAssistant({
           id: `err-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -271,13 +286,16 @@ export function useRagTutor({
           mode: "error",
           createdAt: new Date().toISOString(),
           content: message,
+          passages,
           errorStatus: status,
         });
       } finally {
+        window.clearTimeout(stageTimer);
         setIsSearching(false);
+        setLoadingStage(null);
       }
     },
-    [appendMessage, documentId, isDemo, isSearching, replaceLastAssistant],
+    [appendMessage, documentId, isSearching, replaceLastAssistant],
   );
 
   const retryLast = useCallback(() => {
@@ -287,6 +305,7 @@ export function useRagTutor({
 
   return {
     isSearching,
+    loadingStage,
     submitQuery,
     retryLast,
     canRetry: Boolean(lastRequest),

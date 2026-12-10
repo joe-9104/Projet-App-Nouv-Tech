@@ -1,15 +1,15 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { gamificationApi } from "@/features/gamification/gamification.api";
-import { NotIntegratedError } from "@/lib/api/errors";
-import { clamp } from "@/lib/utils";
-import { zeroHistoryGamificationSnapshot } from "@/mocks/gamification";
+import { ApiError, NotIntegratedError } from "@/lib/api/errors";
+import { buildZeroHistoryGamificationSnapshot } from "@/mocks/gamification";
 import type {
   CompanionActionType,
   CompanionMood,
-  CompanionState,
+  GamificationLoadState,
   GamificationSnapshot,
 } from "@/types/gamification";
 
@@ -17,142 +17,264 @@ export interface CompanionReaction {
   id: number;
   action: CompanionActionType;
   label: string;
-  deltaSummary: string;
+  note: string;
   occurredAt: string;
 }
 
-interface CompanionLocalOverride {
-  mood: CompanionMood;
-  energy: number;
-  happiness: number;
-  focus: number;
-  message: string;
-  lastInteractionAt: string;
+export interface XpGainCelebration {
+  id: number;
+  amount: number;
+  reason: string;
+  leveledUp: boolean;
+  newLevel: number;
+  newTitle: string;
 }
 
-const ACTION_EFFECTS: Record<
-  CompanionActionType,
-  {
-    label: string;
-    mood: CompanionMood;
-    energyDelta: number;
-    happinessDelta: number;
-    focusDelta: number;
-    deltaSummary: string;
-    message: string;
-  }
-> = {
-  study: {
-    label: "Study together",
-    mood: "focused",
-    energyDelta: -6,
-    happinessDelta: 4,
-    focusDelta: 8,
-    deltaSummary: "Focus +8 · Happiness +4 · Energy −6",
-    message: "Ready at the margins. Open any indexed document to start your verified study block.",
-  },
-  train: {
-    label: "Train focus",
-    mood: "energized",
-    energyDelta: -8,
-    happinessDelta: 5,
-    focusDelta: 10,
-    deltaSummary: "Focus +10 · Happiness +5 · Energy −8",
-    message: "Focus calibrated. Complete real evaluations to earn verified XP once gamification persistence is enabled.",
-  },
-  rest: {
-    label: "Rest",
-    mood: "resting",
-    energyDelta: 14,
-    happinessDelta: 4,
-    focusDelta: -2,
-    deltaSummary: "Energy +14 · Happiness +4 · Focus −2",
-    message: "Quiet perch, clear mind. Rest is part of every lasting academic routine.",
-  },
-  celebrate: {
-    label: "Celebrate progress",
-    mood: "celebrating",
-    energyDelta: 2,
-    happinessDelta: 12,
-    focusDelta: 2,
-    deltaSummary: "Happiness +12 · Energy +2 · Focus +2",
-    message: "Setting up your study workspace is a strong first step. Looking forward to your first verified milestone.",
-  },
-};
+const ENCOURAGEMENT_MESSAGES = [
+  "Short, focused study sessions compound faster than last-minute cramming. Pick one concept and master it cleanly.",
+  "Every missed question in a quiz narrows down exactly what to review next. Clarity comes from testing, not just rereading.",
+  "Consistency beats intensity. Even twenty uninterrupted minutes with your course PDFs moves your understanding forward.",
+  "Active recall builds lasting memory. Open your AI workspace, ask one sharp question, and trace it back to the source page.",
+];
+
+function isSnapshotEmpty(s: GamificationSnapshot): boolean {
+  const hasXp = s.xp.totalXp > 0 || s.xp.transactions.length > 0;
+  const hasStreak = s.streak.currentStreak > 0 || s.streak.todayMinutes > 0;
+  const hasUnlockedBadge = s.badges.some((b) => b.unlocked);
+  const hasActivities = (s.completedActivitiesCount ?? 0) > 0;
+  return !hasXp && !hasStreak && !hasUnlockedBadge && !hasActivities;
+}
 
 /**
- * Production-honest gamification hook: never fabricates XP, streaks, or unlocked badges.
- * Always reflects the zero-state baseline until a real /api/gamification/summary/ endpoint exists.
+ * Production-honest gamification hook:
+ * - Queries GET /api/gamification/summary/ for the authenticated user.
+ * - Cleanly separates loading, live, zero_activity, backend_unavailable, unauthenticated, and network_error.
+ * - Never fabricates XP, streaks, achievements, or fake vitality updates.
  */
 export function useGamification() {
-  const [override, setOverride] = useState<CompanionLocalOverride | null>(null);
+  const router = useRouter();
+  const [loadState, setLoadState] = useState<GamificationLoadState>("loading");
+  const [serverSnapshot, setServerSnapshot] = useState<GamificationSnapshot | null>(null);
+  const [visualMoodOverride, setVisualMoodOverride] = useState<CompanionMood | null>(null);
+  const [visualMessageOverride, setVisualMessageOverride] = useState<string | null>(null);
   const [lastReaction, setLastReaction] = useState<CompanionReaction | null>(null);
+  const [xpCelebration, setXpCelebration] = useState<XpGainCelebration | null>(null);
 
-  const baseSnapshot: GamificationSnapshot = zeroHistoryGamificationSnapshot;
+  const encourageIdxRef = useRef(0);
+  const prevXpRef = useRef<number | null>(null);
+  const prevLevelRef = useRef<number | null>(null);
+
+  const zeroBaseline = useMemo(() => buildZeroHistoryGamificationSnapshot(), []);
+
+  const applySummaryResult = useCallback((data: GamificationSnapshot) => {
+    setServerSnapshot(data);
+    setVisualMoodOverride(null);
+    setVisualMessageOverride(null);
+
+    if (prevXpRef.current !== null && data.xp.totalXp > prevXpRef.current) {
+      const delta = data.xp.totalXp - prevXpRef.current;
+      const latestTx = data.xp.transactions[0];
+      const leveledUp = prevLevelRef.current !== null && data.xp.level > prevLevelRef.current;
+      setXpCelebration({
+        id: Date.now(),
+        amount: delta,
+        reason: latestTx?.label ?? "Completed learning activity",
+        leveledUp,
+        newLevel: data.xp.level,
+        newTitle: data.xp.levelTitle,
+      });
+    }
+    prevXpRef.current = data.xp.totalXp;
+    prevLevelRef.current = data.xp.level;
+
+    setLoadState(isSnapshotEmpty(data) ? "zero_activity" : "live");
+  }, []);
+
+  const applySummaryError = useCallback((err: unknown) => {
+    setServerSnapshot(null);
+    if (err instanceof NotIntegratedError) {
+      setLoadState("backend_unavailable");
+    } else if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+      setLoadState("unauthenticated");
+    } else {
+      setLoadState("network_error");
+    }
+  }, []);
+
+  const fetchSummary = useCallback(async () => {
+    setLoadState("loading");
+    try {
+      const data = await gamificationApi.getSummary();
+      applySummaryResult(data);
+    } catch (err) {
+      applySummaryError(err);
+    }
+  }, [applySummaryError, applySummaryResult]);
+
+  useEffect(() => {
+    let active = true;
+    gamificationApi
+      .getSummary()
+      .then((data) => {
+        if (active) applySummaryResult(data);
+      })
+      .catch((err) => {
+        if (active) applySummaryError(err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [applySummaryError, applySummaryResult]);
+
+  const baseSnapshot = serverSnapshot ?? zeroBaseline;
 
   const snapshot = useMemo<GamificationSnapshot>(() => {
-    if (!override) return baseSnapshot;
-    const nextCompanion: CompanionState = {
-      ...baseSnapshot.companion,
-      mood: override.mood,
-      energy: override.energy,
-      happiness: override.happiness,
-      focus: override.focus,
-      message: override.message,
-      lastInteractionAt: override.lastInteractionAt,
-    };
+    if (!visualMoodOverride && !visualMessageOverride) return baseSnapshot;
     return {
       ...baseSnapshot,
-      companion: nextCompanion,
+      companion: {
+        ...baseSnapshot.companion,
+        mood: visualMoodOverride ?? baseSnapshot.companion.mood,
+        message: visualMessageOverride ?? baseSnapshot.companion.message,
+      },
     };
-  }, [override, baseSnapshot]);
+  }, [baseSnapshot, visualMoodOverride, visualMessageOverride]);
+
+  const isZeroHistory = loadState === "zero_activity" || loadState === "backend_unavailable";
+  const hasRealProgress = loadState === "live";
 
   const performAction = useCallback(
     async (action: CompanionActionType) => {
-      const effect = ACTION_EFFECTS[action];
       const nowIso = new Date().toISOString();
 
-      try {
-        await gamificationApi.performCompanionAction(action);
-      } catch (err) {
-        if (!(err instanceof NotIntegratedError)) {
-          toast.error("Could not reach companion service.");
+      // "Train" connects directly to a real learning activity
+      if (action === "train") {
+        setLastReaction({
+          id: Date.now(),
+          action: "train",
+          label: "Train",
+          note: "Opening Quiz Center for a real concept evaluation",
+          occurredAt: nowIso,
+        });
+        router.push("/quizzes");
+        return;
+      }
+
+      // If backend persistence is live, send action to server first
+      if (loadState === "live" || loadState === "zero_activity") {
+        try {
+          const res = await gamificationApi.performCompanionAction(action);
+          setServerSnapshot((prev) =>
+            prev ? { ...prev, companion: res.companion } : prev,
+          );
+          setVisualMoodOverride(null);
+          setVisualMessageOverride(null);
+          setLastReaction({
+            id: Date.now(),
+            action,
+            label:
+              action === "encourage"
+                ? "Encourage"
+                : action === "rest"
+                  ? "Rest"
+                  : "Celebrate",
+            note: res.message ?? "Companion updated",
+            occurredAt: nowIso,
+          });
+          return;
+        } catch (err) {
+          if (!(err instanceof NotIntegratedError)) {
+            toast.error("Could not update companion right now.");
+            return;
+          }
+          // Fall through to honest visual-only reactions if action endpoint is not yet deployed
+        }
+      }
+
+      if (action === "encourage") {
+        const msg =
+          ENCOURAGEMENT_MESSAGES[encourageIdxRef.current % ENCOURAGEMENT_MESSAGES.length];
+        encourageIdxRef.current += 1;
+        setVisualMoodOverride("focused");
+        setVisualMessageOverride(msg);
+        setLastReaction({
+          id: Date.now(),
+          action: "encourage",
+          label: "Encourage",
+          note: "Study reminder",
+          occurredAt: nowIso,
+        });
+        return;
+      }
+
+      if (action === "rest") {
+        const isAlreadyResting = snapshot.companion.mood === "resting";
+        setVisualMoodOverride(isAlreadyResting ? "curious" : "resting");
+        setVisualMessageOverride(
+          isAlreadyResting
+            ? "Back at the study desk. Whenever you are ready, open a PDF or start a quick concept quiz."
+            : "Taking a quiet break. Rest consolidates memory between focused study sessions.",
+        );
+        setLastReaction({
+          id: Date.now(),
+          action: "rest",
+          label: isAlreadyResting ? "Wake up" : "Rest",
+          note: isAlreadyResting ? "Ready to study" : "Resting pose active",
+          occurredAt: nowIso,
+        });
+        return;
+      }
+
+      if (action === "celebrate") {
+        const unlockedBadges = snapshot.badges.filter((b) => b.unlocked);
+        if (!hasRealProgress && unlockedBadges.length === 0) {
+          setVisualMoodOverride("curious");
+          setVisualMessageOverride(
+            "Complete your first quiz or study session to unlock a real milestone worth celebrating together.",
+          );
+          setLastReaction({
+            id: Date.now(),
+            action: "celebrate",
+            label: "Celebrate",
+            note: "Unlocks with your first real milestone",
+            occurredAt: nowIso,
+          });
           return;
         }
 
-        setOverride((prev) => {
-          const current = prev ?? baseSnapshot.companion;
-          return {
-            mood: effect.mood,
-            energy: clamp(current.energy + effect.energyDelta, 10, 100),
-            happiness: clamp(current.happiness + effect.happinessDelta, 10, 100),
-            focus: clamp(current.focus + effect.focusDelta, 10, 100),
-            message: effect.message,
-            lastInteractionAt: nowIso,
-          };
-        });
-
+        const latestBadge = unlockedBadges[0];
+        setVisualMoodOverride("celebrating");
+        setVisualMessageOverride(
+          latestBadge
+            ? `Celebrating "${latestBadge.title}" and ${snapshot.xp.totalXp.toLocaleString()} verified XP. Keep building your momentum.`
+            : `Celebrating ${snapshot.xp.totalXp.toLocaleString()} verified XP across your completed learning activities.`,
+        );
         setLastReaction({
           id: Date.now(),
-          action,
-          label: effect.label,
-          deltaSummary: effect.deltaSummary,
+          action: "celebrate",
+          label: "Celebrate",
+          note: latestBadge ? `Milestone: ${latestBadge.title}` : "Progress celebrated",
           occurredAt: nowIso,
-        });
-
-        toast.info(`${effect.label} — local reaction only`, {
-          description: `No XP awarded; ${err.requiredEndpoint} is not yet implemented on the backend.`,
         });
       }
     },
-    [baseSnapshot.companion],
+    [hasRealProgress, loadState, router, snapshot.badges, snapshot.companion.mood, snapshot.xp.totalXp],
   );
+
+  const dismissXpCelebration = useCallback(() => {
+    setXpCelebration(null);
+  }, []);
 
   return {
     snapshot,
-    isZeroHistory: true,
+    loadState,
+    isZeroHistory,
+    hasRealProgress,
     isPreview: false as const,
     performAction,
     lastReaction,
+    xpCelebration,
+    dismissXpCelebration,
+    refresh: fetchSummary,
   };
 }

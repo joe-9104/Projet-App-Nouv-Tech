@@ -18,55 +18,49 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { MASTERY_META, masteryState } from "@/lib/mastery";
 import { cn } from "@/lib/utils";
-import {
-  previewConcepts,
-  previewQuiz,
-  previewRecommendations,
-  previewWeeklyObjectives,
-} from "@/mocks/learning";
-import type { Priority } from "@/types/learning";
+import type { ConfidenceLevel, Priority } from "@/types/learning";
 
 /* ──────────────────────────────────────────────────────────────
    Tab 1: Interactive AI Study Workspace
    ────────────────────────────────────────────────────────────── */
 const WORKSPACE_PASSAGES = [
   {
-    id: "p12",
-    citeLabel: "Page 12 · §3.2",
-    section: "§3.2 Jacobian Products & Numerical Stability",
-    page: 12,
-    formula: "‖∂L / ∂h_k‖ ≤ ‖∂L / ∂h_L‖ · ∏ σ_max(∂h_l / ∂h_{l-1})",
+    id: "p8",
+    citeLabel: "Page 8 · §2.2",
+    section: "§2.2 Quadratic Formula & Discriminant",
+    page: 8,
+    formula: "Δ = b² − 4ac   ⇒   x = (−b ± √Δ) / 2a",
     excerpt:
-      "Repeated multiplication of layer Jacobians whose largest singular values satisfy σ_max < 1 shrinks gradient norm exponentially with depth L − k.",
+      "The sign of the discriminant Δ immediately determines whether ax² + bx + c = 0 has two real roots (Δ > 0), one repeated root (Δ = 0), or no real roots (Δ < 0).",
     insight:
-      "Notice the bound is multiplicative across depth: if σ_max ≤ 0.25 (saturated sigmoid), 10 layers attenuate the gradient by ~10⁻⁶.",
+      "Example: For x² − 5x + 6 = 0, a = 1, b = −5, c = 6, so Δ = 25 − 24 = 1 > 0, giving x = 2 and x = 3.",
   },
   {
-    id: "p15",
-    citeLabel: "Page 15 · §4.1",
-    section: "§4.1 Non-Saturating Rectifiers (ReLU)",
-    page: 15,
-    formula: "∂ReLU(z) / ∂z = 1  for z > 0,   0  for z < 0",
+    id: "p14",
+    citeLabel: "Page 14 · §3.1",
+    section: "§3.1 Derivative Power Rule",
+    page: 14,
+    formula: "f(x) = xⁿ   ⇒   f'(x) = n · xⁿ⁻¹",
     excerpt:
-      "On the active half-space z > 0, the rectifier derivative equals 1 identically, preventing activation-induced contraction in the Jacobian product.",
+      "To differentiate any power of x, bring the exponent down as a coefficient and subtract 1 from the exponent.",
     insight:
-      "Active ReLU units pass upstream gradients unattenuated, though inactive units (z < 0) carry zero local gradient.",
+      "Example: For f(x) = 3x² + 5x − 7, differentiating term by term gives f'(x) = 6x + 5 (constants become 0).",
   },
   {
-    id: "p16",
-    citeLabel: "Page 16 · §5.1",
-    section: "§5.1 Residual Skip Connections",
-    page: 16,
-    formula: "y = F(x) + x   ⇒   ∂y / ∂x = ∂F(x) / ∂x + I",
+    id: "p18",
+    citeLabel: "Page 18 · §4.1",
+    section: "§4.1 Area Under a Curve (Definite Integral)",
+    page: 18,
+    formula: "∫ₐᵇ f(x) dx = F(b) − F(a)",
     excerpt:
-      "Adding an identity shortcut shifts the block Jacobian spectrum by +I, ensuring gradient signal propagates directly to early layers even when ∂F/∂x is small.",
+      "By the Fundamental Theorem of Calculus, the area under f(x) from a to b equals the difference of an antiderivative F at the endpoints.",
     insight:
-      "The +I identity term creates an unimpeded gradient highway from the scalar loss directly back to early residual blocks.",
+      "Example: ∫₀² 2x dx = [x²]₀² = 2² − 0² = 4, which matches the area of a triangle of base 2 and height 4.",
   },
 ] as const;
 
 export function WorkspacePreviewTab() {
-  const [activeId, setActiveId] = useState<string>("p12");
+  const [activeId, setActiveId] = useState<string>("p8");
   const activePassage =
     WORKSPACE_PASSAGES.find((p) => p.id === activeId) ?? WORKSPACE_PASSAGES[0];
 
@@ -78,11 +72,11 @@ export function WorkspacePreviewTab() {
           <div>
             <p className="eyebrow text-[10px]">Document Reader</p>
             <p className="text-[13px] font-semibold text-fg">
-              CS 229 · Lecture 08 — Backpropagation &amp; Gradient Flow
+              MATH 101 · Algebra &amp; Calculus Essentials
             </p>
           </div>
           <span className="rounded border border-line bg-canvas px-2 py-0.5 font-mono text-[11px] tabular text-fg-2">
-            Viewing Page {activePassage.page} / 28
+            Viewing Page {activePassage.page} / 20
           </span>
         </div>
 
@@ -172,7 +166,7 @@ export function WorkspacePreviewTab() {
             </div>
             <p className="mt-2.5 text-[13px] leading-6 text-fg">{activePassage.insight}</p>
             <p className="mt-2 font-mono text-[11px] text-fg-3">
-              Verified against CS 229 Lecture 08 ({activePassage.section})
+              Verified against MATH 101 ({activePassage.section})
             </p>
           </div>
         </div>
@@ -195,9 +189,51 @@ export function WorkspacePreviewTab() {
    Tab 2: Interactive Quiz & Error Diagnosis
    ────────────────────────────────────────────────────────────── */
 const FEATURED_QUESTIONS = [
-  previewQuiz.questions[3], // q4: Vanishing Gradients
-  previewQuiz.questions[5], // q6: Residual Skip Connections
-  previewQuiz.questions[2], // q3: Jacobian Chain Rule
+  {
+    id: "q-math-1",
+    concept: "Quadratic Formula",
+    prompt: "What are the real solutions of the equation x² − 5x + 6 = 0?",
+    options: [
+      { id: "A", text: "x = 2 and x = 3" },
+      { id: "B", text: "x = −2 and x = −3" },
+      { id: "C", text: "x = 1 and x = 6" },
+      { id: "D", text: "No real solutions" },
+    ],
+    correctId: "A",
+    explanation:
+      "Using the discriminant Δ = (−5)² − 4(1)(6) = 1, we get x = (5 ± 1) / 2, which gives x = 2 and x = 3 (and indeed (x − 2)(x − 3) = x² − 5x + 6).",
+    source: { page: 8, section: "§2.2 Quadratic Formula" },
+  },
+  {
+    id: "q-math-2",
+    concept: "Derivatives & Slopes",
+    prompt: "Using the power rule, what is the derivative f'(x) of f(x) = 3x² + 5x − 7?",
+    options: [
+      { id: "A", text: "3x + 5" },
+      { id: "B", text: "6x + 5" },
+      { id: "C", text: "6x² + 5" },
+      { id: "D", text: "6x + 5 − 7" },
+    ],
+    correctId: "B",
+    explanation:
+      "Differentiating term by term: d/dx(3x²) = 6x, d/dx(5x) = 5, and the derivative of the constant −7 is 0, giving f'(x) = 6x + 5.",
+    source: { page: 14, section: "§3.1 Derivative Power Rule" },
+  },
+  {
+    id: "q-math-3",
+    concept: "Integrals",
+    prompt: "What is the value of the definite integral ∫₀² 2x dx?",
+    options: [
+      { id: "A", text: "2" },
+      { id: "B", text: "4" },
+      { id: "C", text: "6" },
+      { id: "D", text: "8" },
+    ],
+    correctId: "B",
+    explanation:
+      "An antiderivative of 2x is x². Evaluating [x²] from 0 to 2 gives 2² − 0² = 4.",
+    source: { page: 18, section: "§4.1 Area Under a Curve" },
+  },
 ];
 
 export function QuizPreviewTab() {
@@ -215,7 +251,7 @@ export function QuizPreviewTab() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
           <div className="flex items-center gap-2">
             <span className="rounded bg-ink px-2 py-0.5 font-mono text-[11px] font-medium text-white">
-              {previewQuiz.courseCode}
+              MATH 101
             </span>
             <span className="text-xs font-medium text-fg-2">Concept: {question.concept}</span>
           </div>
@@ -372,28 +408,92 @@ export function QuizPreviewTab() {
 /* ──────────────────────────────────────────────────────────────
    Tab 3: Interactive Knowledge Map
    ────────────────────────────────────────────────────────────── */
+const SIMPLE_MATH_CONCEPTS: {
+  id: string;
+  name: string;
+  accuracy: number | null;
+  observations: number;
+  confidence: ConfidenceLevel;
+  recent: number[];
+  related: string[];
+}[] = [
+  {
+    id: "linear-equations",
+    name: "Linear Equations",
+    accuracy: 92,
+    observations: 12,
+    confidence: "high",
+    recent: [85, 90, 100],
+    related: ["quadratic-formula", "functions-graphs"],
+  },
+  {
+    id: "quadratic-formula",
+    name: "Quadratic Formula",
+    accuracy: 68,
+    observations: 7,
+    confidence: "moderate",
+    recent: [60, 70, 75],
+    related: ["linear-equations", "functions-graphs"],
+  },
+  {
+    id: "functions-graphs",
+    name: "Functions & Graphs",
+    accuracy: 84,
+    observations: 9,
+    confidence: "high",
+    recent: [80, 85, 88],
+    related: ["linear-equations", "limits", "derivatives"],
+  },
+  {
+    id: "limits",
+    name: "Limits",
+    accuracy: 72,
+    observations: 5,
+    confidence: "moderate",
+    recent: [65, 75, 78],
+    related: ["functions-graphs", "derivatives"],
+  },
+  {
+    id: "derivatives",
+    name: "Derivatives & Slopes",
+    accuracy: 46,
+    observations: 5,
+    confidence: "moderate",
+    recent: [40, 45, 52],
+    related: ["limits", "integrals"],
+  },
+  {
+    id: "integrals",
+    name: "Integrals",
+    accuracy: null,
+    observations: 1,
+    confidence: "insufficient",
+    recent: [],
+    related: ["derivatives"],
+  },
+];
+
 const GRAPH_NODE_COORDS: Record<string, { x: number; y: number; short: string }> = {
-  "computational-graphs": { x: 85, y: 65, short: "Comp. Graphs" },
-  "reverse-mode-ad": { x: 245, y: 65, short: "Reverse-Mode AD" },
-  "jacobian-chain-rule": { x: 415, y: 115, short: "Jacobian Chain" },
-  "vanishing-gradients": { x: 255, y: 185, short: "Vanishing Grad." },
-  "residual-connections": { x: 435, y: 225, short: "Residual Skip" },
-  regularization: { x: 105, y: 205, short: "Regularization" },
-  "bias-variance": { x: 105, y: 285, short: "Bias–Variance" },
+  "linear-equations": { x: 90, y: 75, short: "Linear Eq." },
+  "quadratic-formula": { x: 260, y: 75, short: "Quadratic Eq." },
+  "functions-graphs": { x: 175, y: 170, short: "Functions" },
+  limits: { x: 350, y: 155, short: "Limits" },
+  derivatives: { x: 315, y: 255, short: "Derivatives" },
+  integrals: { x: 455, y: 255, short: "Integrals" },
 };
 
 const GRAPH_EDGES: [string, string][] = [
-  ["computational-graphs", "reverse-mode-ad"],
-  ["reverse-mode-ad", "jacobian-chain-rule"],
-  ["jacobian-chain-rule", "vanishing-gradients"],
-  ["vanishing-gradients", "residual-connections"],
-  ["jacobian-chain-rule", "residual-connections"],
-  ["regularization", "bias-variance"],
+  ["linear-equations", "quadratic-formula"],
+  ["linear-equations", "functions-graphs"],
+  ["quadratic-formula", "functions-graphs"],
+  ["functions-graphs", "limits"],
+  ["limits", "derivatives"],
+  ["derivatives", "integrals"],
 ];
 
 export function KnowledgeMapPreviewTab() {
-  const csConcepts = previewConcepts.filter((c) => c.id in GRAPH_NODE_COORDS);
-  const [selectedId, setSelectedId] = useState<string>("jacobian-chain-rule");
+  const csConcepts = SIMPLE_MATH_CONCEPTS;
+  const [selectedId, setSelectedId] = useState<string>("quadratic-formula");
 
   const active = csConcepts.find((c) => c.id === selectedId) ?? csConcepts[0];
   const activeState = masteryState(active.accuracy, active.observations);
@@ -404,7 +504,7 @@ export function KnowledgeMapPreviewTab() {
       <div className="p-4 sm:p-6 lg:col-span-7">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
           <div>
-            <p className="eyebrow text-[10px]">Concept Dependency Graph · CS 229</p>
+            <p className="eyebrow text-[10px]">Concept Dependency Graph · MATH 101</p>
             <p className="text-xs text-fg-2">Click any node to inspect mastery &amp; evidence</p>
           </div>
           <PreviewBadge feature="analytics" />
@@ -415,7 +515,7 @@ export function KnowledgeMapPreviewTab() {
             viewBox="0 0 540 335"
             className="h-auto w-full select-none"
             role="group"
-            aria-label="CS 229 concept prerequisite map"
+            aria-label="MATH 101 concept prerequisite map"
           >
             {/* Directed prerequisite edges */}
             {GRAPH_EDGES.map(([from, to]) => {
@@ -517,7 +617,7 @@ export function KnowledgeMapPreviewTab() {
         <div>
           <div className="flex items-center justify-between gap-2 border-b border-line-subtle pb-3">
             <span className="eyebrow text-[10px]">Selected Node Inspector</span>
-            <span className="font-mono text-[11px] text-fg-3">CS 229</span>
+            <span className="font-mono text-[11px] text-fg-3">MATH 101</span>
           </div>
 
           <div className="mt-4 rounded-xl border border-line bg-surface p-4 shadow-xs">
@@ -599,6 +699,51 @@ export function KnowledgeMapPreviewTab() {
 /* ──────────────────────────────────────────────────────────────
    Tab 4: Interactive Adaptive Study Plan
    ────────────────────────────────────────────────────────────── */
+const SIMPLE_RECOMMENDATIONS: {
+  id: string;
+  priority: Priority;
+  courseId: string;
+  minutes: number;
+  title: string;
+  reason: string;
+  objective: string;
+}[] = [
+  {
+    id: "rec-1",
+    priority: "high",
+    courseId: "MATH 101",
+    minutes: 15,
+    title: "Practice Derivatives & the Power Rule",
+    reason: "46% accuracy across 5 quiz questions — recent errors on negative and constant terms.",
+    objective: "Differentiate 5 polynomial functions accurately",
+  },
+  {
+    id: "rec-2",
+    priority: "medium",
+    courseId: "MATH 101",
+    minutes: 12,
+    title: "Quadratic Formula & Discriminant Drill",
+    reason: "Developing mastery (68% · 7 obs) — quick review to cross the 80% threshold.",
+    objective: "Classify Δ > 0, Δ = 0, and Δ < 0 without hints",
+  },
+  {
+    id: "rec-3",
+    priority: "diagnostic",
+    courseId: "MATH 101",
+    minutes: 10,
+    title: "Baseline Check: Definite Integrals",
+    reason: "Only 1 observation recorded — complete 3 short questions to calibrate your baseline.",
+    objective: "Evaluate simple area-under-curve integrals",
+  },
+];
+
+const SIMPLE_WEEKLY_OBJECTIVES = [
+  { id: "o1", label: "Review Chapter 2: Quadratic Equations (Page 8–10)" },
+  { id: "o2", label: "Complete 5-question quiz on Derivatives & Slopes" },
+  { id: "o3", label: "Summarize Chapter 3 Power Rule notes in Workspace" },
+  { id: "o4", label: "Run baseline diagnostic on Definite Integrals" },
+];
+
 const PRIORITY_FILTERS: { value: "all" | Priority; label: string }[] = [
   { value: "all", label: "All Sessions" },
   { value: "high", label: "High Priority" },
@@ -609,15 +754,15 @@ const PRIORITY_FILTERS: { value: "all" | Priority; label: string }[] = [
 export function StudyPlanPreviewTab() {
   const [filter, setFilter] = useState<"all" | Priority>("all");
   const [completedObjectives, setCompletedObjectives] = useState<Record<string, boolean>>({
-    o2: true,
+    o1: true,
   });
 
   const filtered =
     filter === "all"
-      ? previewRecommendations
-      : previewRecommendations.filter((r) => r.priority === filter);
+      ? SIMPLE_RECOMMENDATIONS
+      : SIMPLE_RECOMMENDATIONS.filter((r) => r.priority === filter);
 
-  const doneCount = previewWeeklyObjectives.filter((o) => completedObjectives[o.id]).length;
+  const doneCount = SIMPLE_WEEKLY_OBJECTIVES.filter((o) => completedObjectives[o.id]).length;
 
   return (
     <div className="grid grid-cols-1 divide-y divide-line lg:grid-cols-12 lg:divide-x lg:divide-y-0">
@@ -693,7 +838,7 @@ export function StudyPlanPreviewTab() {
           <div className="flex items-center justify-between border-b border-line-subtle pb-3">
             <span className="text-[13px] font-semibold text-fg">Weekly Study Objectives</span>
             <span className="font-mono text-xs font-semibold tabular text-fg-2">
-              {doneCount} / {previewWeeklyObjectives.length} complete
+              {doneCount} / {SIMPLE_WEEKLY_OBJECTIVES.length} complete
             </span>
           </div>
 
@@ -702,7 +847,7 @@ export function StudyPlanPreviewTab() {
           </p>
 
           <ul className="mt-3 space-y-2">
-            {previewWeeklyObjectives.map((obj) => {
+            {SIMPLE_WEEKLY_OBJECTIVES.map((obj) => {
               const checked = Boolean(completedObjectives[obj.id]);
               return (
                 <li key={obj.id}>

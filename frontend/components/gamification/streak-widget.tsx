@@ -1,5 +1,6 @@
 "use client";
 
+import { motion, useReducedMotion } from "motion/react";
 import { Flame, Trophy } from "lucide-react";
 import { PreviewBadge } from "@/components/preview";
 import { Progress } from "@/components/ui/controls";
@@ -119,6 +120,7 @@ export interface StreakWidgetProps {
 }
 
 export function StreakWidget({ streak, isZeroHistory }: StreakWidgetProps) {
+  const prefersReduced = useReducedMotion();
   const goalPct =
     streak.dailyGoalMinutes > 0
       ? clamp(Math.round((streak.todayMinutes / streak.dailyGoalMinutes) * 100), 0, 100)
@@ -149,14 +151,24 @@ export function StreakWidget({ streak, isZeroHistory }: StreakWidgetProps) {
         <div className="mt-5 grid grid-cols-2 divide-x divide-line rounded-lg border border-line bg-canvas/50">
           <div className="p-4">
             <div className="flex items-center gap-1.5 text-xs font-medium text-fg-2">
-              <Flame
-                className={cn(
-                  "size-3.5",
-                  streak.currentStreak > 0 ? "text-gold-ink" : "text-fg-3",
-                )}
-                aria-hidden
-              />
-              Current run
+              <motion.span
+                animate={
+                  streak.currentStreak > 0 && !prefersReduced
+                    ? { scale: [1, 1.15, 1], rotate: [0, -4, 4, 0] }
+                    : undefined
+                }
+                transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+                className="inline-flex"
+              >
+                <Flame
+                  className={cn(
+                    "size-3.5",
+                    streak.currentStreak > 0 ? "text-warning" : "text-fg-3",
+                  )}
+                  aria-hidden
+                />
+              </motion.span>
+              Current streak
             </div>
             <p className="mt-1.5 font-mono text-[24px] font-semibold leading-7 tracking-tight tabular text-fg">
               {pluralize(streak.currentStreak, "day")}

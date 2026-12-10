@@ -73,11 +73,12 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
       {model.isPreview && !isZeroHistory && <PreviewBanner feature="analytics" />}
 
-      <PageHeader
-        eyebrow="Intelligence · Epistemic Learner Model"
-        title="Learning Analytics"
-        description={`Mastery measures demonstrated accuracy on calibrated concepts (≥ ${MIN_OBSERVATIONS} observation); Confidence reflects evidence depth and recency. Unknown concepts are never counted as 0%.`}
-        actions={
+      <div data-tour="analytics-header">
+        <PageHeader
+          eyebrow="Intelligence · Epistemic Learner Model"
+          title="Learning Analytics"
+          description={`Mastery measures demonstrated accuracy on calibrated concepts (≥ ${MIN_OBSERVATIONS} observation); Confidence reflects evidence depth and recency. Unknown concepts are never counted as 0%.`}
+          actions={
           <>
             <LearnerModeSwitch />
             <Button variant="secondary" size="sm" asChild>
@@ -95,7 +96,9 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
           </>
         }
       />
+      </div>
 
+      <div data-tour="analytics-main" className="flex flex-col gap-6">
       {model.isLoading ? (
         <div className="space-y-6">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -205,13 +208,13 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
       </Enter>
       </>
       )}
-
       {/* Detailed LEARN-02 Observation History */}
       {!model.isLoading && !model.isError && (
         <Enter delay={0.18}>
           <ObservationHistorySection />
         </Enter>
       )}
+      </div>
     </div>
   );
 }

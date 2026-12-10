@@ -31,43 +31,43 @@ const ACTIONS: QuickActionSpec[] = [
     id: "explain",
     label: "Explain",
     icon: Sparkles,
-    modeTag: "Step-by-step derivation",
-    heading: "Why Beta(α, β) is conjugate to the Binomial likelihood",
+    modeTag: "Step-by-step explanation",
+    heading: "How the Power Rule finds derivatives in one step",
     blocks: [
       {
-        label: "1 · Prior × Likelihood",
-        text: "Multiplying the Beta prior θ^(α−1)(1−θ)^(β−1) by the Binomial likelihood θ^k(1−θ)^(n−k) combines exponents of identical algebraic form.",
+        label: "1 · Bring the exponent down",
+        text: "Take the power n and place it in front as a multiplier of x.",
       },
       {
-        label: "2 · Posterior kernel",
-        text: "p(θ | k, n) ∝ θ^(α + k − 1) · (1 − θ)^(β + n − k − 1) ⇒ Beta(α + k, β + n − k)",
+        label: "2 · Subtract 1 from the exponent",
+        text: "d/dx (xⁿ) = n · xⁿ⁻¹    →    Example: d/dx (x³) = 3x²",
         mono: true,
       },
       {
-        label: "3 · Implication",
-        text: "Sequential evidence updates reduce to closed-form hyperparameter addition without numerical integration.",
+        label: "3 · What it means",
+        text: "At any point x, the derivative f'(x) gives the exact slope of the curve. At x = 2, the slope of x³ is 3(2²) = 12.",
       },
     ],
-    citations: ["STAT 310 · Ch. 4 · Page 42", "§4.2 Theorem 4.1 (Eq. 4.6)"],
+    citations: ["MATH 101 · Ch. 3 · Page 14", "§3.1 Rule 3.1"],
   },
   {
     id: "summarize",
     label: "Summarize",
     icon: FileText,
     modeTag: "3-point synthesis",
-    heading: "Executive summary · §4.2 Beta–Binomial Conjugacy",
+    heading: "Quick summary · §3.1 The Power Rule",
     blocks: [
       {
-        text: "• A prior family is conjugate if the posterior remains in the same parametric distribution family after observing data.",
+        text: "• For any power function f(x) = xⁿ, its derivative is f'(x) = n · xⁿ⁻¹.",
       },
       {
-        text: "• Hyperparameters α and β act as pseudo-counts of prior successes and failures added directly to observed k and n − k.",
+        text: "• Constants disappear when differentiated: d/dx(c) = 0, and d/dx(a·xⁿ) = a·n·xⁿ⁻¹.",
       },
       {
-        text: "• Posterior mean E[θ | data] = (α + k) / (α + β + n) forms a convex combination of prior mean and empirical frequency k/n.",
+        text: "• You can differentiate polynomials term by term: d/dx(x² + 4x + 5) = 2x + 4.",
       },
     ],
-    citations: ["STAT 310 · Ch. 4 · Page 42", "§4.2.1 Pseudo-count Interpretation"],
+    citations: ["MATH 101 · Ch. 3 · Page 14", "§3.1 Core Properties"],
   },
   {
     id: "simplify",
@@ -77,15 +77,15 @@ const ACTIONS: QuickActionSpec[] = [
     heading: "Plain-language mental model",
     blocks: [
       {
-        label: "Think of α and β as imaginary head-start flips",
-        text: "Before flipping a coin n times, Beta(α, β) behaves as if you already observed α − 1 heads and β − 1 tails.",
+        label: "Think of a derivative as your car's speedometer",
+        text: "If f(x) tells you how far you have traveled at time x, then f'(x) tells you your exact speed at that instant.",
       },
       {
-        label: "Updating is just keeping score",
-        text: "Observe k new heads and (n − k) new tails? Add them straight to your running tally: α_new = α + k, β_new = β + (n − k). As real data n grows large, the head-start fades out.",
+        label: "Two-second memory trick",
+        text: "“Multiply by the power, then lower the power by one.” So x⁴ becomes 4x³, and 5x² becomes 10x.",
       },
     ],
-    citations: ["STAT 310 · Ch. 4 · Page 42"],
+    citations: ["MATH 101 · Ch. 3 · Page 14"],
   },
   {
     id: "quiz",
@@ -95,35 +95,35 @@ const ACTIONS: QuickActionSpec[] = [
     heading: "Generated from your highlighted passage",
     blocks: [
       {
-        label: "Question · Conjugate Priors",
-        text: "Starting from a Beta(2, 2) prior, you observe k = 7 successes in n = 10 Bernoulli trials. What is the exact posterior distribution?",
+        label: "Question · Power Rule",
+        text: "What is the derivative of f(x) = 3x² + 5x − 7?",
       },
       {
         label: "Verified answer",
-        text: "Beta(2 + 7, 2 + 3) = Beta(9, 5), with posterior mean 9 / 14 ≈ 0.643.",
+        text: "f'(x) = 6x + 5  (since d/dx(3x²) = 6x, d/dx(5x) = 5, and d/dx(−7) = 0).",
         mono: true,
       },
     ],
-    citations: ["STAT 310 · Ch. 4 · Page 42", "Example 4.3 · Page 43"],
+    citations: ["MATH 101 · Ch. 3 · Page 14", "Example 3.2 · Page 15"],
   },
   {
     id: "notes",
     label: "Create Study Notes",
     icon: NotebookPen,
     modeTag: "Structured revision card",
-    heading: "Study Note · Beta–Binomial Update Rule",
+    heading: "Study Note · Derivative Power Rule",
     blocks: [
       {
-        label: "Update identity",
-        text: "Prior Beta(α, β) + Data k ~ Bin(n, θ)  →  Posterior Beta(α + k, β + n − k)",
+        label: "Core formula",
+        text: "d/dx (a · xⁿ) = a · n · xⁿ⁻¹    |    d/dx (c) = 0",
         mono: true,
       },
       {
         label: "Common exam pitfall",
-        text: "Do not add total trials n to β! Add failures (n − k) to β and successes k to α.",
+        text: "Don't forget to subtract 1 from the exponent, and remember that a standalone constant (like +7) has derivative 0.",
       },
     ],
-    citations: ["STAT 310 · Ch. 4 · Page 42", "§4.2 Exam Caution Box"],
+    citations: ["MATH 101 · Ch. 3 · Page 14", "§3.1 Exam Tip"],
   },
 ];
 
@@ -192,38 +192,35 @@ export function AiLearningSection() {
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-3">
                   <span className="font-mono text-xs font-semibold text-fg">
-                    STAT 310 · Chapter 4
+                    MATH 101 · Chapter 3
                   </span>
-                  <span className="font-mono text-[11px] text-fg-3">Page 42 / 64</span>
+                  <span className="font-mono text-[11px] text-fg-3">Page 14 / 24</span>
                 </div>
 
                 <p className="mt-4 font-mono text-[11px] font-semibold text-fg-2">
-                  Theorem 4.1 · Beta–Binomial Conjugacy
+                  Rule 3.1 · The Power Rule for Derivatives
                 </p>
 
                 <div className="mt-3 rounded-lg border border-gold-line bg-gold-tint p-4">
                   <p className="text-[13px] leading-6 text-fg">
-                    Let <span className="font-mono text-xs">θ ~ Beta(α, β)</span> with{" "}
-                    <span className="font-mono text-xs">α, β &gt; 0</span>, and suppose{" "}
-                    <span className="font-mono text-xs">X | θ ~ Binomial(n, θ)</span>. Upon
-                    observing <span className="font-mono text-xs">X = k</span> successes, the
-                    posterior distribution of <span className="font-mono text-xs">θ</span> is closed
-                    under sampling:
+                    For any real number <span className="font-mono text-xs">n</span>, the derivative
+                    of <span className="font-mono text-xs">f(x) = xⁿ</span> is found by bringing the
+                    exponent in front and reducing the power by 1:
                   </p>
                   <div className="mt-2.5 overflow-x-auto rounded border border-gold-line/80 bg-surface px-3 py-2 font-mono text-xs font-medium text-ink">
-                    θ | (X = k) ~ Beta(α + k, β + n − k)
+                    d/dx (xⁿ) = n · xⁿ⁻¹   (e.g. d/dx (x³) = 3x²)
                   </div>
                 </div>
 
                 <p className="mt-3 text-xs leading-5 text-fg-3">
-                  Select any action above to inspect how Athenia transforms this exact passage while
-                  retaining page-level attribution.
+                  Select any action above to see how Athenia explains, summarizes, or quizzes this
+                  exact passage with page citations.
                 </p>
               </div>
 
               <div className="mt-5 flex items-center justify-between border-t border-line-subtle pt-3 font-mono text-[11px] text-fg-2">
                 <span>Selection scope</span>
-                <span>1 theorem · 86 tokens · Page 42</span>
+                <span>1 rule · 42 words · Page 14</span>
               </div>
             </div>
 

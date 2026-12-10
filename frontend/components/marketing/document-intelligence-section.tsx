@@ -66,32 +66,32 @@ const CAPABILITY_SPECS = [
     key: "equations",
     title: "Equation-Aware Extraction",
     description:
-      "Preserves Jacobian products, summation bounds, and subscript indices as coherent mathematical units rather than fragmented characters.",
-    tag: "∂L / ∂h_k intact",
+      "Preserves formulas, fractions, powers, and square roots cleanly instead of breaking them into garbled text.",
+    tag: "x = (−b ± √Δ) / 2a",
   },
   {
     icon: ImageIcon,
     key: "figures",
     title: "Figure–Passage Association",
     description:
-      "Links empirical plots and architectural diagrams (e.g. Fig 3.4 on page 14) bidirectionally to the paragraphs discussing them.",
-    tag: "Fig 3.4 ↔ §3.2",
+      "Links graphs and diagrams (e.g. Fig 2.2 on page 10) directly to the paragraphs explaining them.",
+    tag: "Fig 2.2 ↔ §2.2",
   },
   {
     icon: GitBranch,
     key: "hierarchy",
     title: "Section Hierarchy",
     description:
-      "Retains nested chapter, theorem, and subsection structure so definitions are interpreted inside their surrounding assumptions.",
-    tag: "Ch. 3 → §3.2 → Eq. 3.8",
+      "Keeps chapters, definitions, and examples organized so every answer stays in the right lesson context.",
+    tag: "Ch. 2 → §2.2 → Eq. 2.4",
   },
   {
     icon: BookMarked,
     key: "provenance",
     title: "Exact Page-Level Provenance",
     description:
-      "Every retrieved passage carries deterministic document ID, section title, and page coordinates for one-click verification.",
-    tag: "Page 12 / 28",
+      "Every retrieved passage carries its exact document, section title, and page number for one-click verification.",
+    tag: "Page 8 / 20",
   },
 ] as const;
 
@@ -221,7 +221,7 @@ export function DocumentIntelligenceSection() {
                 <div className="min-w-0">
                   <p className="eyebrow text-[10px]">Indexed Document Record</p>
                   <p className="truncate font-mono text-xs font-semibold text-fg">
-                    doc_cs229_lec08 · chunk #042
+                    doc_math101_ch02 · chunk #014
                   </p>
                 </div>
                 <Badge tone="success">Indexed · Verifiable</Badge>
@@ -235,11 +235,11 @@ export function DocumentIntelligenceSection() {
                     <span className="font-mono text-[10px] text-fg-3">depth: 3</span>
                   </div>
                   <div className="mt-2.5 space-y-1.5 font-mono text-xs">
-                    <div className="text-fg-2">03 · Gradient Flow in Deep Networks</div>
-                    <div className="pl-4 text-fg-2">├─ 3.1 Reverse-Mode Computational Graphs</div>
+                    <div className="text-fg-2">02 · Quadratic Equations &amp; Functions</div>
+                    <div className="pl-4 text-fg-2">├─ 2.1 Standard Form ax² + bx + c = 0</div>
                     <div className="flex items-center justify-between gap-2 rounded bg-gold-tint px-2 py-1 pl-4 font-semibold text-gold-ink">
-                      <span className="truncate">└─ 3.2 Jacobian Products &amp; Stability</span>
-                      <span className="shrink-0 text-[10px]">pp. 11–14</span>
+                      <span className="truncate">└─ 2.2 Discriminant &amp; Real Roots</span>
+                      <span className="shrink-0 text-[10px]">pp. 8–10</span>
                     </div>
                   </div>
                 </div>
@@ -251,12 +251,12 @@ export function DocumentIntelligenceSection() {
                     <span className="font-mono text-[10px] text-gold-ink">type: display_math</span>
                   </div>
                   <div className="mt-2 overflow-x-auto rounded border border-line-subtle bg-canvas px-3 py-2.5 font-mono text-xs text-ink">
-                    ∂L / ∂h_k = (∂L / ∂h_L) · ∏_&#123;l=k+1..L&#125; (∂h_l / ∂h_&#123;l-1&#125;)
+                    Δ = b² − 4ac   ⇒   x = (−b ± √Δ) / 2a
                   </div>
                   <div className="mt-2 flex flex-wrap gap-1.5 font-mono text-[10px] text-fg-2">
-                    <span className="rounded bg-surface-2 px-1.5 py-0.5">symbol: ∂L/∂h_k</span>
-                    <span className="rounded bg-surface-2 px-1.5 py-0.5">concept: jacobian-chain-rule</span>
-                    <span className="rounded bg-surface-2 px-1.5 py-0.5">ref: Eq. 3.8</span>
+                    <span className="rounded bg-surface-2 px-1.5 py-0.5">symbol: Δ</span>
+                    <span className="rounded bg-surface-2 px-1.5 py-0.5">concept: quadratic-formula</span>
+                    <span className="rounded bg-surface-2 px-1.5 py-0.5">ref: Eq. 2.4</span>
                   </div>
                 </div>
 
@@ -268,17 +268,17 @@ export function DocumentIntelligenceSection() {
                   </div>
                   <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="rounded border border-line-subtle bg-canvas p-2.5">
-                      <p className="font-mono text-[10px] font-semibold text-fg">Passage · Page 12</p>
+                      <p className="font-mono text-[10px] font-semibold text-fg">Passage · Page 8</p>
                       <p className="mt-1 text-xs leading-4 text-fg-2">
-                        “…singular value contraction across 12 sigmoid layers (see Fig. 3.4)…”
+                        “…when Δ &gt; 0, the parabola intersects the x-axis at two roots (see Fig. 2.2)…”
                       </p>
                     </div>
                     <div className="rounded border border-gold-line bg-gold-tint/60 p-2.5">
                       <p className="font-mono text-[10px] font-semibold text-gold-ink">
-                        Anchored Figure · Page 14
+                        Anchored Figure · Page 10
                       </p>
                       <p className="mt-1 text-xs leading-4 text-fg">
-                        Fig 3.4: Empirical gradient norm ‖∂L/∂h_k‖₂ by layer depth
+                        Fig 2.2: Parabola y = x² − 5x + 6 with roots at x = 2 and x = 3
                       </p>
                     </div>
                   </div>
@@ -289,10 +289,10 @@ export function DocumentIntelligenceSection() {
                   <div className="flex items-center justify-between gap-4 whitespace-nowrap">
                     <span className="text-side-muted">provenance</span>
                     <span>
-                      &#123; doc: <span className="text-gold">&quot;lec_08&quot;</span>, section:{" "}
-                      <span className="text-gold">&quot;3.2&quot;</span>, page:{" "}
-                      <span className="text-gold">12</span>, fig_ref:{" "}
-                      <span className="text-gold">&quot;3.4@p14&quot;</span> &#125;
+                      &#123; doc: <span className="text-gold">&quot;math101_ch02&quot;</span>, section:{" "}
+                      <span className="text-gold">&quot;2.2&quot;</span>, page:{" "}
+                      <span className="text-gold">8</span>, fig_ref:{" "}
+                      <span className="text-gold">&quot;2.2@p10&quot;</span> &#125;
                     </span>
                   </div>
                 </div>

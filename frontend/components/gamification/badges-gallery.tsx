@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   Award,
   BookOpen,
@@ -61,6 +62,7 @@ export interface BadgesGalleryProps {
 }
 
 export function BadgesGallery({ badges, isZeroHistory }: BadgesGalleryProps) {
+  const prefersReduced = useReducedMotion();
   const [category, setCategory] = useState<FilterValue>("all");
   const [selectedBadge, setSelectedBadge] = useState<BadgeDto | null>(null);
 
@@ -150,14 +152,17 @@ export function BadgesGallery({ badges, isZeroHistory }: BadgesGalleryProps) {
               );
 
               return (
-                <button
+                <motion.button
                   key={badge.id}
                   type="button"
+                  whileHover={prefersReduced ? undefined : { y: -2 }}
+                  whileTap={prefersReduced ? undefined : { scale: 0.99 }}
+                  transition={{ duration: 0.16, ease: "easeOut" }}
                   onClick={() => setSelectedBadge(badge)}
                   className={cn(
                     "group flex h-full flex-col justify-between rounded-xl border p-4 text-left transition-[border-color,background-color,box-shadow] duration-150 focus-visible:ring-2 focus-visible:ring-gold",
                     badge.unlocked
-                      ? "border-line bg-surface shadow-xs hover:border-gold-line hover:bg-gold-tint/25"
+                      ? "border-line bg-surface shadow-xs hover:border-gold-line hover:bg-gold-tint/25 hover:shadow-sm"
                       : "border-dashed border-line bg-canvas/55 hover:border-[#d2d2ce] hover:bg-canvas",
                   )}
                 >
@@ -230,7 +235,7 @@ export function BadgesGallery({ badges, isZeroHistory }: BadgesGalleryProps) {
                       </div>
                     )}
                   </div>
-                </button>
+                </motion.button>
               );
             })}
           </div>

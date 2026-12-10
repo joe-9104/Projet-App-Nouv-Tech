@@ -6,7 +6,6 @@ import {
   AlignLeft,
   ArrowUp,
   BookMarked,
-  DatabaseZap,
   Feather,
   FileText,
   Lightbulb,
@@ -84,7 +83,7 @@ export function AiTutorPanel({
 
   const { messages, appendMessage, replaceLastAssistant, clearConversation } =
     useWorkspaceConversation(documentId);
-  const { isSearching, submitQuery, retryLast, canRetry } = useRagTutor({
+  const { isSearching, loadingStage, submitQuery, retryLast, canRetry } = useRagTutor({
     documentId,
     appendMessage,
     replaceLastAssistant,
@@ -201,9 +200,10 @@ export function AiTutorPanel({
   };
 
   const starterPrompts = [
-    "Explain the main ideas of this lesson in simple words",
-    `What are the most important things to remember on Page ${currentPage}?`,
-    "Give me a short summary of this document for exam revision",
+    "What are the key definitions, formulas, and concepts to know from this course?",
+    `Explain Page ${currentPage} step by step with a concrete example`,
+    "What are the most likely exam questions and common mistakes on this topic?",
+    "Give me a structured revision sheet with the main takeaways",
   ];
 
   const isDocProcessing = !isDemo && (documentStatus === "pending" || documentStatus === "processing");
@@ -229,7 +229,7 @@ export function AiTutorPanel({
                   <PreviewBadge feature="aiChat" />
                 ) : (
                   <Badge tone="gold" className="text-[10px]">
-                    RAG Search · Live
+                    Athenia AI · Live
                   </Badge>
                 )}
               </div>
@@ -259,7 +259,7 @@ export function AiTutorPanel({
         </div>
 
         {/* Contextual Quick Action chips */}
-        <div className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div data-tour="ws-quick-actions" className="no-scrollbar mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {QUICK_ACTIONS.map(({ kind, label, icon: Icon }) => (
             <button
               key={kind}
@@ -285,7 +285,7 @@ export function AiTutorPanel({
       )}
 
       {/* Conversation history stream */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
+      <div data-tour="ws-messages" className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {messages.length === 0 ? (
           <div className="flex h-full flex-col justify-center py-6">
             <div className="rounded-xl border border-line bg-surface p-5 shadow-xs">
@@ -382,7 +382,9 @@ export function AiTutorPanel({
                     <span className="size-1.5 rounded-full bg-gold animate-typing [animation-delay:360ms]" />
                   </span>
                   <span className="text-xs font-medium text-fg-2">
-                    {isDemo ? "Grounding response with citations…" : "Searching indexed chunks…"}
+                    {loadingStage === "generating"
+                      ? "Preparing your answer…"
+                      : "Understanding your course…"}
                   </span>
                 </div>
               </div>
@@ -394,7 +396,7 @@ export function AiTutorPanel({
       </div>
 
       {/* Composer */}
-      <div className="shrink-0 border-t border-line bg-surface p-3">
+      <div data-tour="ws-input" className="shrink-0 border-t border-line bg-surface p-3">
         {/* Selected-text quote chip */}
         {quotedPassage && (
           <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border border-gold-line bg-gold-tint/70 px-2.5 py-2">

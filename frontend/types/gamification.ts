@@ -7,7 +7,7 @@ export type BadgeCategory =
 
 export type CompanionMood = "focused" | "energized" | "resting" | "celebrating" | "curious";
 
-export type CompanionActionType = "study" | "train" | "rest" | "celebrate";
+export type CompanionActionType = "encourage" | "train" | "rest" | "celebrate";
 
 export interface CompanionEvolutionStage {
   level: number;
@@ -91,5 +91,14 @@ export interface GamificationSnapshot {
   companion: CompanionState;
   badges: BadgeDto[];
   recentEvents: AchievementEvent[];
+  completedActivitiesCount?: number;
 }
+
+export type GamificationLoadState =
+  | "loading"
+  | "live"
+  | "zero_activity"
+  | "backend_unavailable"
+  | "unauthenticated"
+  | "network_error";
 

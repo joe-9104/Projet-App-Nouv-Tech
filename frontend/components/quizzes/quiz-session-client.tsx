@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import {
   ArrowLeft,
@@ -14,6 +14,7 @@ import {
   Clock,
   Flag,
   History,
+  Loader2,
   Send,
   Sparkles,
   X,
@@ -48,6 +49,7 @@ const emptySubscribe = () => () => {};
 export function QuizSessionClient() {
   const router = useRouter();
   const qc = useQueryClient();
+  const reduced = useReducedMotion();
   const hydrated = useSyncExternalStore(
     emptySubscribe,
     () => true,
@@ -122,25 +124,63 @@ export function QuizSessionClient() {
     });
   }, []);
 
+  const [checkingQuestionId, setCheckingQuestionId] = useState<string | null>(null);
+
   const selectOption = useCallback((optionId: string) => {
+    if (!session) return;
+    const q = session.quiz.questions[session.currentIndex];
+    if (!q || session.checkedQuestions[q.id] || checkingQuestionId === q.id) return;
+
     setSession((prev) => {
       if (!prev) return prev;
-      const q = prev.quiz.questions[prev.currentIndex];
-      if (!q) return prev;
-      // If instant check already locked feedback for this question, allow changing only if unchecked
-      if (prev.checkedQuestions[q.id]) return prev;
+      const currentQ = prev.quiz.questions[prev.currentIndex];
+      if (!currentQ || prev.checkedQuestions[currentQ.id]) return prev;
       return {
         ...prev,
         answers: {
           ...prev.answers,
-          [q.id]: optionId,
+          [currentQ.id]: optionId,
         },
-        checkedQuestions: prev.instantCheckEnabled
-          ? { ...prev.checkedQuestions, [q.id]: true }
-          : prev.checkedQuestions,
       };
     });
-  }, []);
+
+    if (session.instantCheckEnabled) {
+      setCheckingQuestionId(q.id);
+      void quizzesApi
+        .checkQuestion(session.quiz.id, q.id, optionId)
+        .then((res) => {
+          setSession((prev) => {
+            if (!prev) return prev;
+            const updatedQuestions = prev.quiz.questions.map((item) =>
+              item.id === q.id
+                ? {
+                    ...item,
+                    correctId: res.correct_id ?? item.correctId,
+                    explanation: res.explanation || item.explanation,
+                    source: res.source
+                      ? {
+                          page: res.source.page ?? item.source.page,
+                          section: res.source.section ?? item.source.section,
+                        }
+                      : item.source,
+                  }
+                : item,
+            );
+            return {
+              ...prev,
+              quiz: { ...prev.quiz, questions: updatedQuestions },
+              checkedQuestions: { ...prev.checkedQuestions, [q.id]: true },
+            };
+          });
+        })
+        .catch(() => {
+          toast.error("Could not verify this answer with the backend.");
+        })
+        .finally(() => {
+          setCheckingQuestionId((cur) => (cur === q.id ? null : cur));
+        });
+    }
+  }, [session, checkingQuestionId]);
 
   const toggleFlag = useCallback(() => {
     setSession((prev) => {
@@ -464,42 +504,56 @@ export function QuizSessionClient() {
                 const isSelected = selectedAnswer === opt.id;
                 const isCorrectOption = opt.id === currentQuestion.correctId;
 
-                let optionStyle =
-                  "border-line bg-surface text-fg hover:border-[#cfcfca] hover:bg-canvas/60";
-                let keycapStyle = "border-line bg-surface-2 text-fg-2";
+                  let optionStyle =
+                    "border-line bg-surface text-fg hover:border-[#cfcfca] hover:bg-canvas/60";
+                  let keycapStyle = "border-line bg-surface-2 text-fg-2";
 
-                if (isChecked) {
-                  if (isCorrectOption) {
-                    optionStyle = "border-[#b5dccf] bg-success-bg/80 text-fg";
-                    keycapStyle = "border-success bg-success text-white";
-                  } else if (isSelected && !isCorrectOption) {
-                    optionStyle = "border-[#e6bab5] bg-danger-bg/85 text-fg";
-                    keycapStyle = "border-danger bg-danger text-white";
-                  } else {
-                    optionStyle = "border-line-subtle bg-surface text-fg-2 opacity-70";
+                  if (isChecked) {
+                    if (isCorrectOption) {
+                      optionStyle = "border-[#b5dccf] bg-success-bg/80 text-fg";
+                      keycapStyle = "border-success bg-success text-white";
+                    } else if (isSelected && !isCorrectOption) {
+                      optionStyle = "border-[#e6bab5] bg-danger-bg/85 text-fg";
+                      keycapStyle = "border-danger bg-danger text-white";
+                    } else {
+                      optionStyle = "border-line-subtle bg-surface text-fg-2 opacity-70";
+                    }
+                  } else if (isSelected) {
+                    optionStyle = "border-gold-line bg-gold-tint text-fg shadow-xs";
+                    keycapStyle = "border-ink bg-ink text-gold";
                   }
-                } else if (isSelected) {
-                  optionStyle = "border-gold-line bg-gold-tint text-fg shadow-xs";
-                  keycapStyle = "border-ink bg-ink text-gold";
-                }
+
+                const isWrongSelected = isChecked && isSelected && !isCorrectOption;
+                const isCheckingThis = checkingQuestionId === currentQuestion.id && isSelected;
 
                 return (
-                  <button
+                  <motion.button
                     key={opt.id}
                     type="button"
                     role="radio"
                     aria-checked={isSelected}
-                    disabled={isChecked}
+                    disabled={isChecked || checkingQuestionId === currentQuestion.id}
                     onClick={() => selectOption(opt.id)}
+                    animate={
+                      isWrongSelected && !reduced
+                        ? { x: [0, -4, 4, -2, 0] }
+                        : { x: 0 }
+                    }
+                    transition={
+                      isWrongSelected && !reduced
+                        ? { duration: 0.28, ease: "easeInOut" }
+                        : { duration: 0.16 }
+                    }
+                    whileTap={!isChecked && !reduced ? { scale: 0.992 } : undefined}
                     className={cn(
-                      "group flex min-h-[54px] w-full items-start gap-3.5 rounded-lg border px-4 py-3.5 text-left transition-all duration-150",
+                      "group flex min-h-[54px] w-full items-start gap-3.5 rounded-lg border px-4 py-3.5 text-left transition-colors duration-200",
                       optionStyle,
                       isChecked && "cursor-default",
                     )}
                   >
                     <span
                       className={cn(
-                        "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold transition-colors",
+                        "mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border font-mono text-xs font-semibold transition-colors duration-200",
                         keycapStyle,
                       )}
                     >
@@ -508,44 +562,136 @@ export function QuizSessionClient() {
 
                     <span className="flex-1 text-sm leading-6">{opt.text}</span>
 
+                    {isCheckingThis && (
+                      <Loader2 className="mt-1 size-4 shrink-0 animate-spin text-gold-ink" aria-label="Checking answer" />
+                    )}
+
                     {isChecked && isCorrectOption && (
-                      <CheckCircle2
-                        className="mt-1 size-4 shrink-0 text-success"
-                        aria-label="Correct option"
-                      />
+                      <motion.span
+                        initial={reduced ? undefined : { scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                        className="mt-1 shrink-0"
+                      >
+                        <CheckCircle2
+                          className="size-4.5 text-success"
+                          aria-label="Correct option"
+                        />
+                      </motion.span>
                     )}
-                    {isChecked && isSelected && !isCorrectOption && (
-                      <XCircle
-                        className="mt-1 size-4 shrink-0 text-danger"
-                        aria-label="Selected incorrect option"
-                      />
+                    {isWrongSelected && (
+                      <motion.span
+                        initial={reduced ? undefined : { scale: 0.5, opacity: 0 }}
+                        animate={{ scale: 1, opacity: 1 }}
+                        transition={{ type: "spring", stiffness: 380, damping: 22 }}
+                        className="mt-1 shrink-0"
+                      >
+                        <XCircle
+                          className="size-4.5 text-danger"
+                          aria-label="Selected incorrect option"
+                        />
+                      </motion.span>
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
 
               {/* Instant check feedback box */}
-              {isChecked && (
-                <div
-                  role="status"
-                  className={cn(
-                    "mt-4 rounded-lg border p-4 text-[13px] leading-5",
-                    selectedAnswer === currentQuestion.correctId
-                      ? "border-[#cfe6de] bg-success-bg/60 text-fg"
-                      : "border-[#f0d3cf] bg-danger-bg/60 text-fg",
-                  )}
-                >
-                  <p className="font-semibold">
-                    {selectedAnswer === currentQuestion.correctId
-                      ? "Correct — concept rationale"
-                      : `Incorrect — option ${currentQuestion.correctId} is correct`}
-                  </p>
-                  <p className="mt-1 text-fg-2">{currentQuestion.explanation}</p>
-                  <p className="mt-2 font-mono text-[11px] text-fg-3">
-                    Source: Page {currentQuestion.source.page} · §{currentQuestion.source.section}
-                  </p>
-                </div>
-              )}
+              <AnimatePresence>
+                {isChecked && (() => {
+                  const isCorrectSelection = selectedAnswer === currentQuestion.correctId;
+                  const correctIdx = currentQuestion.options.findIndex(
+                    (o) => o.id === currentQuestion.correctId,
+                  );
+                  const correctLetter =
+                    correctIdx >= 0 ? (OPTION_KEYS[correctIdx] ?? currentQuestion.correctId) : "";
+
+                  return (
+                    <motion.div
+                      key={`feedback-${currentQuestion.id}`}
+                      role="status"
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                      transition={{ duration: 0.24, ease: EASE }}
+                      className={cn(
+                        "mt-4 rounded-xl border p-4 text-[13px] leading-5 shadow-xs",
+                        isCorrectSelection
+                          ? "border-[#b5dccf] bg-success-bg/75 text-fg"
+                          : "border-[#e6bab5] bg-danger-bg/70 text-fg",
+                      )}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex items-start gap-2.5">
+                          <motion.div
+                            initial={reduced ? undefined : { scale: 0.65, opacity: 0 }}
+                            animate={{ scale: 1, opacity: 1 }}
+                            transition={{ type: "spring", stiffness: 360, damping: 20 }}
+                            className={cn(
+                              "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full",
+                              isCorrectSelection
+                                ? "bg-success/15 text-success"
+                                : "bg-danger/15 text-danger",
+                            )}
+                          >
+                            {isCorrectSelection ? (
+                              <CheckCircle2 className="size-4" aria-hidden />
+                            ) : (
+                              <XCircle className="size-4" aria-hidden />
+                            )}
+                          </motion.div>
+                          <div>
+                            <p className="font-semibold text-fg">
+                              {isCorrectSelection
+                                ? "Correct answer!"
+                                : `Not quite!${correctLetter ? ` Option ${correctLetter} is correct.` : ""}`}
+                            </p>
+                            {isCorrectSelection && (
+                              <p className="mt-0.5 text-xs text-success">
+                                Well done — you have a solid grasp of this concept.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {currentIndex < totalCount - 1 ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant={isCorrectSelection ? "gold" : "secondary"}
+                            onClick={() => navigateTo(currentIndex + 1)}
+                            className="shrink-0"
+                          >
+                            Next
+                            <ArrowRight className="size-3" />
+                          </Button>
+                        ) : (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="gold"
+                            onClick={() => setSubmitOpen(true)}
+                            className="shrink-0"
+                          >
+                            Finish
+                            <Send className="size-3" />
+                          </Button>
+                        )}
+                      </div>
+
+                      {currentQuestion.explanation && (
+                        <p className="mt-2.5 pl-8.5 text-fg-2">{currentQuestion.explanation}</p>
+                      )}
+                      {currentQuestion.source?.page && (
+                        <p className="mt-2 pl-8.5 font-mono text-[11px] text-fg-3">
+                          Source: Page {currentQuestion.source.page}
+                          {currentQuestion.source.section ? ` · ${currentQuestion.source.section}` : ""}
+                        </p>
+                      )}
+                    </motion.div>
+                  );
+                })()}
+              </AnimatePresence>
             </div>
           </Surface>
         </motion.div>

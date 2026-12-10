@@ -20,7 +20,8 @@ import { useDocuments, useIndexDocument, useUploadDocument } from "@/features/do
 import { documentsApi } from "@/features/documents/documents.api";
 import { useDocumentCourseTags } from "@/features/courses/local-course-tags";
 import { DocumentStatusBadge, ProcessingRail } from "./document-status";
-import { UploadDocumentDialog, validateClientPdf } from "./upload-dialog";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { UploadDocumentDialog, UploadValidationErrorCard, validateClientPdfDetailed, type PdfValidationIssue } from "./upload-dialog";
 import { DocumentDetailDialog } from "./document-drawer";
 import { DeleteDocumentDialog } from "./delete-document-dialog";
 import { STATUS_META, toUiStatus, type DocumentUiStatus } from "@/lib/document-status";
@@ -67,6 +68,8 @@ function DocumentLibraryContent() {
   const inlineInputRef = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [inlineProgress, setInlineProgress] = useState(0);
+  const [inlineIssue, setInlineIssue] = useState<PdfValidationIssue | null>(null);
+  const reduced = useReducedMotion();
 
   useEffect(() => {
     if (searchParams.get("upload") === "1") {
@@ -97,11 +100,12 @@ function DocumentLibraryContent() {
 
   async function handleQuickDropFile(file: File | undefined) {
     if (!file || uploadMutation.isPending) return;
-    const problem = validateClientPdf(file);
+    const problem = validateClientPdfDetailed(file);
     if (problem) {
-      toast.error("Cannot upload file", { description: problem });
+      setInlineIssue(problem);
       return;
     }
+    setInlineIssue(null);
     setInlineProgress(8);
     try {
       const doc = await uploadMutation.mutateAsync({
@@ -158,7 +162,7 @@ function DocumentLibraryContent() {
               <Button asChild variant="secondary">
                 <Link href="/courses">Course collections</Link>
               </Button>
-              <Button variant="gold" onClick={() => setUploadOpen(true)}>
+              <Button variant="gold" data-tour="doc-upload-btn" onClick={() => setUploadOpen(true)}>
                 <Upload />
                 Upload PDF
               </Button>
@@ -168,59 +172,106 @@ function DocumentLibraryContent() {
       </Enter>
 
       {/* Drag-and-drop ingestion strip */}
-      <div
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragging(true);
-        }}
-        onDragLeave={() => setDragging(false)}
-        onDrop={onInlineDrop}
-        onClick={() => inlineInputRef.current?.click()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
+      <div className="space-y-3" data-tour="doc-dropzone">
+        <motion.div
+          animate={dragging && !reduced ? { scale: 1.006 } : { scale: 1 }}
+          transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+          onDragOver={(e) => {
             e.preventDefault();
-            inlineInputRef.current?.click();
-          }
-        }}
-        role="button"
-        tabIndex={0}
-        aria-label="Drop university PDFs here to upload"
-        className={cn(
-          "flex flex-col items-center justify-between gap-4 rounded-xl border border-dashed px-6 py-5 transition-colors sm:flex-row",
-          dragging
-            ? "border-gold bg-gold-tint"
-            : "border-line bg-surface hover:border-graphite hover:bg-canvas/70",
-        )}
-      >
-        <input
-          ref={inlineInputRef}
-          type="file"
-          accept="application/pdf,.pdf"
-          className="hidden"
-          onChange={(e) => void handleQuickDropFile(e.target.files?.[0])}
-        />
-        <div className="flex items-center gap-3.5 text-center sm:text-left">
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-gold-line bg-gold-tint text-ink">
-            <FileUp className="size-5" />
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={onInlineDrop}
+          onClick={() => {
+            if (inlineInputRef.current) {
+              inlineInputRef.current.value = "";
+              inlineInputRef.current.click();
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") {
+              e.preventDefault();
+              if (inlineInputRef.current) {
+                inlineInputRef.current.value = "";
+                inlineInputRef.current.click();
+              }
+            }
+          }}
+          role="button"
+          tabIndex={0}
+          aria-label="Drop university PDFs here to upload"
+          className={cn(
+            "group flex cursor-pointer flex-col items-center justify-between gap-4 rounded-xl border border-dashed px-6 py-5 transition-[border-color,background-color,box-shadow] duration-200 ease-out sm:flex-row",
+            dragging
+              ? "border-gold bg-gold-tint/85 ring-4 ring-gold/15"
+              : "border-line bg-surface hover:border-gold-line/90 hover:bg-gold-tint/20",
+          )}
+        >
+          <input
+            ref={inlineInputRef}
+            type="file"
+            accept="application/pdf,.pdf"
+            className="hidden"
+            onChange={(e) => void handleQuickDropFile(e.target.files?.[0])}
+          />
+          <div className="flex items-center gap-3.5 text-center sm:text-left">
+            <motion.div
+              animate={dragging && !reduced ? { y: [0, -3, 0] } : { y: 0 }}
+              transition={dragging && !reduced ? { duration: 1.1, repeat: Infinity, ease: "easeInOut" } : { duration: 0.2 }}
+              className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-gold-line bg-gold-tint text-ink transition-transform duration-200 group-hover:-translate-y-0.5"
+            >
+              <FileUp className="size-5" aria-hidden />
+            </motion.div>
+            <div>
+              <p className="text-sm font-semibold text-fg">
+                {dragging ? "Release to upload your PDF" : "Drop university PDFs here to upload & index"}
+              </p>
+              <p className="text-xs text-fg-2">
+                Supports academic PDFs up to 10 MB · Pipeline:{" "}
+                <span className="font-mono text-[11px] text-fg">Uploaded → Extracting → Processing → Indexing → Ready</span>
+              </p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-semibold text-fg">Drop university PDFs here to upload &amp; index</p>
-            <p className="text-xs text-fg-2">
-              Supports academic PDFs up to 10 MB · Pipeline:{" "}
-              <span className="font-mono text-[11px] text-fg">Uploaded → Extracting → Processing → Indexing → Ready</span>
-            </p>
-          </div>
-        </div>
-        {uploadMutation.isPending ? (
-          <div className="w-44 space-y-1">
-            <p className="text-right font-mono text-xs text-fg-2">{inlineProgress}%</p>
-            <Progress value={inlineProgress} label="Uploading PDF" />
-          </div>
-        ) : (
-          <span className="shrink-0 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-fg">
-            Browse files
-          </span>
-        )}
+          {uploadMutation.isPending ? (
+            <div className="w-44 space-y-1.5">
+              <p className="text-right font-mono text-xs tabular text-fg-2">{inlineProgress}%</p>
+              <div
+                role="progressbar"
+                aria-label="Uploading PDF"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={inlineProgress}
+                className="h-2 w-full overflow-hidden rounded-full bg-surface-2"
+              >
+                <motion.div
+                  className="h-full rounded-full bg-gold"
+                  initial={{ width: "0%" }}
+                  animate={{ width: `${Math.min(100, Math.max(6, inlineProgress))}%` }}
+                  transition={{ duration: 0.25, ease: "easeOut" }}
+                />
+              </div>
+            </div>
+          ) : (
+            <span className="shrink-0 rounded-md border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-fg transition-colors duration-150 group-hover:border-gold-line group-hover:bg-gold-tint/60">
+              Browse files
+            </span>
+          )}
+        </motion.div>
+
+        <AnimatePresence>
+          {inlineIssue && (
+            <UploadValidationErrorCard
+              issue={inlineIssue}
+              onSelectAnother={() => {
+                if (inlineInputRef.current) {
+                  inlineInputRef.current.value = "";
+                  inlineInputRef.current.click();
+                }
+              }}
+              onDismiss={() => setInlineIssue(null)}
+            />
+          )}
+        </AnimatePresence>
       </div>
 
       {/* Processing status reference legend + Filter toolbar */}
@@ -232,6 +283,7 @@ function DocumentLibraryContent() {
             placeholder="Search by filename…"
             leading={<Search />}
             aria-label="Search documents"
+            data-tour="doc-list"
           />
         </div>
 
