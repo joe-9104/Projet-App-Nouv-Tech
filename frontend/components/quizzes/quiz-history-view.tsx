@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
+import { analyticsApi, type BackendLearningObservation } from "@/features/analytics/analytics.api";
 import {
   ArrowRight,
   BarChart3,
@@ -380,6 +382,23 @@ function AttemptCorrectionDialog({
 export function QuizHistoryView() {
   const { records, summary, isZeroHistory } = useEvaluationHistory();
 
+  const obsQuery = useQuery({
+    queryKey: ["learning", "observations"],
+    queryFn: () => analyticsApi.observations(),
+    staleTime: 20_000,
+    retry: false,
+  });
+
+  const obsByAttempt = useMemo(() => {
+    const map = new Map<string, BackendLearningObservation[]>();
+    for (const obs of obsQuery.data?.observations ?? []) {
+      const list = map.get(obs.attempt_id) ?? [];
+      list.push(obs);
+      map.set(obs.attempt_id, list);
+    }
+    return map;
+  }, [obsQuery.data]);
+
   const [search, setSearch] = useState("");
   const [courseFilter, setCourseFilter] = useState<string>("all");
   const [dateFilter, setDateFilter] = useState<DateRangeFilter>("all");
@@ -734,7 +753,7 @@ export function QuizHistoryView() {
                             Preview
                           </span>
                         ) : (
-                          <Badge tone="info">Local</Badge>
+                          <Badge tone="info">Server</Badge>
                         )}
                       </div>
                     </td>
@@ -753,24 +772,50 @@ export function QuizHistoryView() {
                     </td>
 
                     <td className="max-w-[220px] px-4 py-3.5">
-                      <div className="flex flex-wrap gap-1">
-                        {rec.conceptsEvaluated.slice(0, 2).map((concept) => (
-                          <Badge key={concept} tone="neutral" className="max-w-[140px] truncate">
-                            {concept}
-                          </Badge>
-                        ))}
-                        {rec.conceptsEvaluated.length > 2 && (
-                          <Tooltip content={rec.conceptsEvaluated.slice(2).join(", ")}>
-                            <Badge tone="neutral" className="font-mono tabular">
-                              +{rec.conceptsEvaluated.length - 2}
-                            </Badge>
-                          </Tooltip>
-                        )}
-                      </div>
+                      {(() => {
+                        const attemptObs = rec.attemptId ? (obsByAttempt.get(rec.attemptId) ?? []) : [];
+                        const displayConcepts =
+                          rec.conceptsEvaluated.length > 0
+                            ? rec.conceptsEvaluated
+                            : Array.from(new Set(attemptObs.map((o) => o.concept_name || o.concept_code)));
+                        return (
+                          <div className="flex flex-wrap gap-1">
+                            {displayConcepts.slice(0, 2).map((concept) => (
+                              <Badge key={concept} tone="neutral" className="max-w-[140px] truncate">
+                                {concept}
+                              </Badge>
+                            ))}
+                            {displayConcepts.length > 2 && (
+                              <Tooltip content={displayConcepts.slice(2).join(", ")}>
+                                <Badge tone="neutral" className="font-mono tabular">
+                                  +{displayConcepts.length - 2}
+                                </Badge>
+                              </Tooltip>
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-3.5">
-                      <Badge tone="success">Completed</Badge>
+                      {(() => {
+                        const attemptObs = rec.attemptId ? (obsByAttempt.get(rec.attemptId) ?? []) : [];
+                        const usableCount = attemptObs.filter((o) => o.used_in_mastery).length;
+                        return (
+                          <div className="flex flex-col items-start gap-1">
+                            <Badge tone="success">Graded (B)</Badge>
+                            {!obsQuery.isLoading && !obsQuery.isError && (
+                              attemptObs.length === 0 ? (
+                                <Badge tone="neutral">C: not recorded</Badge>
+                              ) : usableCount > 0 ? (
+                                <Badge tone="info">C: {usableCount} usable</Badge>
+                              ) : (
+                                <Badge tone="warning">C: {attemptObs.length} excluded</Badge>
+                              )
+                            )}
+                          </div>
+                        );
+                      })()}
                     </td>
 
                     <td className="whitespace-nowrap px-4 py-3.5 text-right">

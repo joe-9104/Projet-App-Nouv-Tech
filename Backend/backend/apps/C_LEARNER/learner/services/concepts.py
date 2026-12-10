@@ -123,8 +123,9 @@ def _looks_meaningful_token(token: str, raw: str) -> bool:
     # Rejeter les chaînes alphanumériques aléatoires (ex: "xyz123")
     if any(ch.isdigit() for ch in token) and any(ch.isalpha() for ch in token):
         return False
-    # Autoriser les acronymes courts en majuscules (ex: BFS, DFS, SQL)
-    if len(token) <= 4 and raw.strip().isupper() and any(ch.isalpha() for ch in token):
+    # Autoriser les acronymes courts en majuscules présents dans l'étiquette brute (ex: BFS, DFS, SQL)
+    raw_acronyms = {w.lower() for w in re.findall(r'\b[A-Z]{2,4}\b', raw)}
+    if len(token) <= 4 and token in raw_acronyms and any(ch.isalpha() for ch in token):
         return True
     # Un mot standard d'au moins 3 caractères doit contenir au moins une voyelle
     if len(token) >= 3 and not any(ch in _VOWELS for ch in token):
@@ -201,9 +202,11 @@ def resolve_concept_candidate(candidate_label: Optional[str], question=None) -> 
     raw = (candidate_label or '').strip()
     norm_text = normalize_concept_text(raw)
     norm_code = normalize_concept_code(raw)
+    qid = getattr(question, 'pk', None)
+    logger.info('[C][CONCEPT_RESOLUTION][START] label=%r question_id=%s', raw, qid)
 
     if not norm_text or not norm_code:
-        logger.warning('Concept candidat vide ou invalide: %r', candidate_label)
+        logger.warning('[C][CONCEPT_RESOLUTION][NEW_PROPOSAL] label=%r reason=%s', candidate_label, 'Concept candidat vide.')
         return ConceptResolutionResult(
             candidate=raw,
             normalized_text='',
@@ -218,6 +221,10 @@ def resolve_concept_candidate(candidate_label: Optional[str], question=None) -> 
     # 1. Correspondance exacte sur le code métier
     for concept in concepts:
         if concept.code.lower() == norm_code:
+            logger.info(
+                '[C][CONCEPT_RESOLUTION][EXACT_MATCH] concept=%r code=%s confidence=%s reason=%s',
+                concept.nom, concept.code, QuestionConcept.MappingConfidence.HIGH, 'Correspondance exacte sur le code.',
+            )
             return ConceptResolutionResult(
                 candidate=raw,
                 normalized_text=norm_text,
@@ -231,18 +238,29 @@ def resolve_concept_candidate(candidate_label: Optional[str], question=None) -> 
     # 2. Correspondance exacte normalisée sur le nom ou un alias
     exact_matches = [c for c in concepts if norm_text in _concept_variants(c)]
     if len(exact_matches) == 1:
+        matched = exact_matches[0]
+        is_alias = norm_text != normalize_concept_text(matched.nom) and norm_text != normalize_concept_text(matched.code.replace('-', ' '))
+        tag = 'ALIAS_MATCH' if is_alias else 'EXACT_MATCH'
+        logger.info(
+            '[C][CONCEPT_RESOLUTION][%s] concept=%r code=%s confidence=%s reason=%s',
+            tag, matched.nom, matched.code, QuestionConcept.MappingConfidence.HIGH,
+            'Correspondance exacte normalisée sur le nom ou un alias.',
+        )
         return ConceptResolutionResult(
             candidate=raw,
             normalized_text=norm_text,
             normalized_code=norm_code,
             status='matched',
             confidence=QuestionConcept.MappingConfidence.HIGH,
-            concept=exact_matches[0],
+            concept=matched,
             reason='Correspondance exacte normalisée sur le nom ou un alias.',
         )
     if len(exact_matches) > 1:
         codes = [c.code for c in exact_matches]
-        logger.warning('Concept candidat ambigu (%r) -> plusieurs correspondances exactes: %s', raw, codes)
+        logger.warning(
+            '[C][CONCEPT_RESOLUTION][AMBIGUOUS] label=%r candidates=%s confidence=%s reason=%s',
+            raw, codes, QuestionConcept.MappingConfidence.LOW, 'Plusieurs concepts correspondent exactement.',
+        )
         return ConceptResolutionResult(
             candidate=raw,
             normalized_text=norm_text,
@@ -316,6 +334,11 @@ def resolve_concept_candidate(candidate_label: Optional[str], question=None) -> 
 
         if best_score >= SIMILARITY_HIGH_THRESHOLD:
             if (best_score - second_score) >= SIMILARITY_MARGIN:
+                logger.info(
+                    '[C][CONCEPT_RESOLUTION][SIMILARITY_MATCH] concept=%r code=%s similarity=%.3f confidence=%s reason=%s',
+                    best_concept.nom, best_concept.code, best_score, QuestionConcept.MappingConfidence.MEDIUM,
+                    'Forte similarité textuelle univoque avec un concept existant.',
+                )
                 return ConceptResolutionResult(
                     candidate=raw,
                     normalized_text=norm_text,
@@ -435,6 +458,11 @@ def link_question_to_concept(
         link.mapping_confidence = mapping_confidence
         link.source = source
         link.save(update_fields=['mapping_confidence', 'source'])
+    tag = 'CREATED' if created else 'REUSED'
+    logger.info(
+        '[C][QUESTION_CONCEPT][%s] question_id=%s concept_code=%s mapping_confidence=%s source=%s',
+        tag, getattr(question, 'pk', None), concept.code, link.mapping_confidence, link.source,
+    )
     return link
 
 
@@ -467,6 +495,11 @@ def _record_concept_proposal(question, res: ConceptResolutionResult) -> Optional
             updated_fields.append('ambiguous_candidates')
         if updated_fields:
             proposal.save(update_fields=[*updated_fields, 'updated_at'])
+    if created:
+        logger.info(
+            '[C][CONCEPT_PROPOSAL][CREATED] proposal_id=%s label=%r reason=%s question_id=%s',
+            proposal.pk, proposal.candidate_label, proposal.reason_type, getattr(question, 'pk', None),
+        )
     return proposal
 
 

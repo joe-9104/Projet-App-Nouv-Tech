@@ -1,7 +1,7 @@
 import type { ConfidenceLevel, MasteryState } from "@/types/learning";
 
 /** Minimum observations before a concept can be classified at all. */
-export const MIN_OBSERVATIONS = 3;
+export const MIN_OBSERVATIONS = 1;
 
 export const MASTERY_THRESHOLDS = { developing: 55, high: 80 } as const;
 

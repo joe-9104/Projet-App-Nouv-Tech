@@ -25,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/controls";
-import { EmptyState } from "@/components/ui/states";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { PageHeader, SectionHeader } from "@/components/ui/surface";
 import { TabList, Tabs } from "@/components/ui/tabs";
 import {
@@ -265,7 +265,19 @@ export function StudyPlanView({
         </div>
       </Enter>
 
-      {/* Main Two-Column Composition */}
+      {plan.isLoading ? (
+        <div className="space-y-4">
+          <Skeleton className="h-32 rounded-xl" />
+          <Skeleton className="h-32 rounded-xl" />
+        </div>
+      ) : plan.isError ? (
+        <ErrorState
+          title="Could not load personalized study plan"
+          description="Verify you are signed in and the Django backend is reachable, then retry."
+          onRetry={plan.refetch}
+        />
+      ) : (
+      /* Main Two-Column Composition */
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Left / Main: Priority Study Path */}
         <Enter delay={0.05} className="flex flex-col gap-4 lg:col-span-8">
@@ -366,7 +378,8 @@ export function StudyPlanView({
           />
         </Enter>
       </div>
-      </div>
+      )}
+    </div>
     </div>
   );
 }

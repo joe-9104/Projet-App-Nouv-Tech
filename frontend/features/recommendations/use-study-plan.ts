@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { analyticsApi } from "@/features/analytics/analytics.api";
 import { recommendationsApi, type BackendRecommendation } from "@/features/recommendations/recommendations.api";
-import { MIN_OBSERVATIONS } from "@/lib/mastery";
+import { masteryState, MIN_OBSERVATIONS } from "@/lib/mastery";
 import type { MasteryGapTarget } from "@/mocks/learning-extra";
 import type { Course, MasteryState, Priority, Recommendation } from "@/types/learning";
 
@@ -154,24 +155,68 @@ const PRIORITY_WEIGHT: Record<StudyPlanItem["priority"], number> = {
   custom: 3,
 };
 
-function mapBackendPriority(action: BackendRecommendation["action"]): Priority {
-  if (action === "revision") return "high";
-  if (action === "practice" || action === "advance") return "medium";
+function mapBackendPriority(rec: BackendRecommendation): Priority {
+  if (rec.action === "revision") return "high";
+  if (rec.action === "collect_more_observations" && rec.mastery !== null) {
+    if (rec.mastery < 0.5) return "high";
+    return "medium";
+  }
+  if (rec.action === "practice" || rec.action === "advance") return "medium";
   return "diagnostic";
 }
 
-function mapBackendAction(action: BackendRecommendation["action"]): Recommendation["action"] {
-  if (action === "revision") return "workspace";
-  if (action === "practice" || action === "advance") return "quiz";
+function mapBackendAction(rec: BackendRecommendation): Recommendation["action"] {
+  if (rec.action === "revision") return "workspace";
+  if (rec.action === "collect_more_observations" && rec.mastery !== null) {
+    return rec.mastery < 0.5 ? "workspace" : "quiz";
+  }
+  if (rec.action === "practice" || rec.action === "advance") return "quiz";
   return "diagnostic";
 }
 
-function mapBackendMasteryState(rec: BackendRecommendation): MasteryState {
-  if (rec.mastery === null || rec.confidence === "none" || rec.confidence === "low") return "unknown";
+function mapBackendMasteryState(rec: BackendRecommendation, observations: number): MasteryState {
+  if (rec.mastery === null || rec.confidence === "none") return "unknown";
   const pct = Math.round(rec.mastery * 100);
-  if (pct >= 75) return "high";
-  if (pct >= 50) return "developing";
-  return "low";
+  return masteryState(pct, Math.max(observations, MIN_OBSERVATIONS));
+}
+
+function buildEnglishTitle(rec: BackendRecommendation, label: string): string {
+  if (!rec.concept_code) return "Initial Diagnostic Quiz";
+  switch (rec.action) {
+    case "revision":
+      return `Review & Revise · ${label}`;
+    case "practice":
+      return `Targeted Practice · ${label}`;
+    case "advance":
+      return `Advance · ${label}`;
+    case "collect_more_observations":
+      if (rec.mastery !== null && rec.mastery < 0.5) return `Review Weak Concept · ${label}`;
+      if (rec.mastery !== null && rec.mastery < 0.75) return `Practice Concept · ${label}`;
+      if (rec.mastery !== null) return `Confirm Mastery · ${label}`;
+      return `Collect Observations · ${label}`;
+    default:
+      return `Diagnostic · ${label}`;
+  }
+}
+
+function buildEnglishReason(
+  rec: BackendRecommendation,
+  masteryPct: number | null,
+  observations: number,
+): string {
+  if (!rec.concept_code || masteryPct === null) {
+    return "No usable observations recorded yet. Complete a diagnostic quiz to establish your baseline.";
+  }
+  if (rec.action === "collect_more_observations") {
+    return `Current mastery is ${masteryPct}% based on ${observations} observation(s) (low confidence). Complete a few more questions to stabilize this estimate.`;
+  }
+  if (rec.action === "revision") {
+    return `Estimated mastery is ${masteryPct}% (${rec.confidence} confidence). Review the course material and practice this concept.`;
+  }
+  if (rec.action === "practice") {
+    return `Estimated mastery is ${masteryPct}% (${rec.confidence} confidence). Additional practice exercises are recommended.`;
+  }
+  return `Estimated mastery is ${masteryPct}% (${rec.confidence} confidence). You are ready to advance to the next concept.`;
 }
 
 export function useStudyPlan() {
@@ -181,6 +226,13 @@ export function useStudyPlan() {
   const query = useQuery({
     queryKey: ["learning", "recommendations"],
     queryFn: recommendationsApi.list,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const profileQuery = useQuery({
+    queryKey: ["learning", "profile"],
+    queryFn: analyticsApi.profile,
     staleTime: 30_000,
     retry: false,
   });
@@ -305,6 +357,10 @@ export function useStudyPlan() {
 
   const computed = useMemo(() => {
     const backendRecs = query.data?.recommendations ?? [];
+    const obsByCode = new Map<string, number>();
+    for (const c of profileQuery.data?.concepts ?? []) {
+      obsByCode.set(c.concept_code, c.observations);
+    }
     const courses: Course[] = [];
 
     const systemItems: StudyPlanItem[] = backendRecs.map((rec, idx) => {
@@ -315,25 +371,31 @@ export function useStudyPlan() {
         ? rec.concept_code.replace(/[_-]+/g, " ").replace(/\b\w/g, (m) => m.toUpperCase())
         : "Diagnostic Assessment";
       const masteryPct = rec.mastery !== null ? Math.round(rec.mastery * 100) : null;
+      const obsCount = rec.concept_code ? (obsByCode.get(rec.concept_code) ?? 0) : 0;
 
       return {
         id,
-        priority: mapBackendPriority(rec.action),
+        priority: mapBackendPriority(rec),
         courseId: "general",
         courseCode: rec.concept_code ? rec.concept_code.toUpperCase() : "START",
         courseTitle: label,
         conceptId: rec.concept_code,
         conceptName: rec.concept_code ? label : null,
-        title: rec.concept_code ? `${rec.action.replace(/_/g, " ")} · ${label}` : "Initial Diagnostic Quiz",
-        reason: rec.reason,
-        objective: rec.action === "revision" ? "Review course notes and retake a targeted quiz" : "Collect verified observations",
+        title: buildEnglishTitle(rec, label),
+        reason: buildEnglishReason(rec, masteryPct, obsCount),
+        objective:
+          rec.action === "revision" || (rec.action === "collect_more_observations" && rec.mastery !== null && rec.mastery < 0.5)
+            ? "Review course notes and retake a targeted quiz"
+            : rec.mastery !== null
+              ? "Practice and verify mastery with additional questions"
+              : "Complete a diagnostic assessment",
         minutes: rec.action === "revision" ? 25 : 15,
-        action: mapBackendAction(rec.action),
+        action: mapBackendAction(rec),
         currentMastery: masteryPct,
         targetMastery: rec.mastery !== null ? 75 : null,
-        observations: 0,
+        observations: obsCount,
         requiredObservations: MIN_OBSERVATIONS,
-        masteryState: mapBackendMasteryState(rec),
+        masteryState: mapBackendMasteryState(rec, obsCount),
         completed: Boolean(completedAt),
         completedAt,
         snoozed: Boolean(snoozedLabel),
@@ -421,10 +483,13 @@ export function useStudyPlan() {
       gapTargets,
       completedThisWeek,
     };
-  }, [query.data, query.isLoading, query.isError, persisted, hydrated]);
+  }, [query.data, query.isLoading, query.isError, profileQuery.data, persisted, hydrated]);
 
   return {
     ...computed,
+    refetch: () => {
+      void query.refetch();
+    },
     toggleComplete,
     toggleSnooze,
     addCustomBlock,

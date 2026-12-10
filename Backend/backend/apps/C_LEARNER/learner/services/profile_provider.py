@@ -11,6 +11,7 @@ Règles (voir INTEGRATION_SYSTEM_C.md) :
 - known_concepts : les noms des concepts déjà rencontrés sur ce cours.
 """
 from collections import OrderedDict
+import logging
 from typing import List
 
 from apps.B_GENERATION.generation.learner_contracts import (
@@ -25,6 +26,7 @@ from .mastery import estimate_all, is_usable
 from .recommendations import PRACTICE_BELOW, REVISION_BELOW
 
 MAX_MISTAKES = 5
+logger = logging.getLogger(__name__)
 
 
 def _level(mastery):
@@ -39,7 +41,10 @@ def _level(mastery):
 
 class CProfileProvider:
     def get_profile(self, owner, course_key) -> LearnerProfile:
-        if owner is None or not getattr(owner, "pk", None):
+        student_id = getattr(owner, "pk", None)
+        logger.info("[C->B][PROFILE][START] student_id=%s course_key=%s", student_id, course_key)
+        if owner is None or not student_id:
+            logger.info("[C->B][PROFILE][SUCCESS] student_id=%s course_key=%s is_first_time=True usable_observations=0 (anonymous)", student_id, course_key)
             return LearnerProfile(course_key=course_key)
 
         rows = list(
@@ -54,6 +59,10 @@ class CProfileProvider:
         ]
         usable_rows = [r for r, o in zip(rows, observations) if is_usable(o)]
         if not usable_rows:
+            logger.info(
+                "[C->B][PROFILE][SUCCESS] student_id=%s course_key=%s is_first_time=True overall_level=None overall_mastery=None known_concepts=0 weak_concepts=0 recent_mistakes=0 usable_observations=0",
+                student_id, course_key,
+            )
             return LearnerProfile(course_key=course_key, is_first_time=True)
 
         names = {r.concept.code: r.concept.nom for r in usable_rows}
@@ -81,14 +90,22 @@ class CProfileProvider:
         overall = (
             sum(e.mastery for e in estimates) / len(estimates) if estimates else None
         )
+        known_list = sorted(set(names.values()))
+        mistakes_list = self._recent_mistakes(usable_rows, names)
+        level = _level(overall)
+        logger.info(
+            "[C->B][PROFILE][SUCCESS] student_id=%s course_key=%s is_first_time=False overall_level=%s overall_mastery=%s known_concepts=%d weak_concepts=%d recent_mistakes=%d usable_observations=%d",
+            student_id, course_key, level, round(overall, 4) if overall is not None else None,
+            len(known_list), len(weak), len(mistakes_list), len(usable_rows),
+        )
         return LearnerProfile(
             course_key=course_key,
             is_first_time=False,
-            overall_level=_level(overall),
+            overall_level=level,
             overall_mastery=overall,
-            known_concepts=sorted(set(names.values())),
+            known_concepts=known_list,
             weak_concepts=weak,
-            recent_mistakes=self._recent_mistakes(usable_rows, names),
+            recent_mistakes=mistakes_list,
         )
 
     @staticmethod

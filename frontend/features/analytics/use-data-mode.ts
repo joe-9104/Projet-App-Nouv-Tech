@@ -2,13 +2,13 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
-export type LearnerDataMode = "zero-history" | "preview";
+export type LearnerDataMode = "live" | "zero-history" | "preview";
 
 const STORAGE_KEY = "athenia.learnerDataMode.v1";
 const EVENT = "athenia:data-mode-change";
 
 function readMode(): LearnerDataMode {
-  return "zero-history";
+  return "live";
 }
 
 function subscribe(cb: () => void) {
@@ -27,7 +27,7 @@ function subscribe(cb: () => void) {
  * (or honest empty states when the user has no recorded activity yet).
  */
 export function useLearnerDataMode() {
-  const mode = useSyncExternalStore<LearnerDataMode>(subscribe, readMode, () => "zero-history");
+  const mode = useSyncExternalStore<LearnerDataMode>(subscribe, readMode, () => "live");
 
   const setMode = useCallback((next: LearnerDataMode) => {
     try {
@@ -40,7 +40,7 @@ export function useLearnerDataMode() {
 
   return {
     mode,
-    isZeroHistory: true,
+    isZeroHistory: false,
     setMode,
   };
 }

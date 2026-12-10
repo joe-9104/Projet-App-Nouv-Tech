@@ -40,6 +40,7 @@ export interface LearnerModelSnapshot {
   isPreview: boolean;
   isLoading: boolean;
   isError: boolean;
+  refetch: () => void;
   courses: Course[];
   allConcepts: EnrichedConcept[];
   concepts: EnrichedConcept[];
@@ -234,6 +235,9 @@ export function useLearnerModel(courseFilter = "all"): LearnerModelSnapshot {
       isPreview: false,
       isLoading: query.isLoading,
       isError: query.isError,
+      refetch: () => {
+        void query.refetch();
+      },
       courses,
       allConcepts,
       concepts,

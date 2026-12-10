@@ -179,3 +179,33 @@ EMAIL_TIMEOUT = int(os.environ.get('EMAIL_TIMEOUT', '15'))
 
 FRONTEND_BASE_URL = os.environ.get('FRONTEND_BASE_URL', 'http://localhost:3000').rstrip('/')
 PASSWORD_RESET_TOKEN_EXPIRY_MINUTES = int(os.environ.get('PASSWORD_RESET_TOKEN_EXPIRY_MINUTES', '30'))
+
+# System B -> System C learner profile provider
+GENERATION_PROFILE_PROVIDER = os.environ.get(
+    'GENERATION_PROFILE_PROVIDER',
+    'apps.C_LEARNER.learner.services.profile_provider.CProfileProvider',
+)
+
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'console': {
+            'format': '[{asctime}] {levelname} {name}: {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'console',
+        },
+    },
+    'loggers': {
+        'apps': {
+            'handlers': ['console'],
+            'level': 'INFO',
+            'propagate': False,
+        },
+    },
+}

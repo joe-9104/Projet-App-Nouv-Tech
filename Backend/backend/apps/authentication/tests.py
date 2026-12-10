@@ -192,3 +192,111 @@ class AuthenticationFullFlowTests(APITestCase):
             format='json',
         )
         self.assertEqual(res.status_code, 503)
+
+
+class EnsureAdminTests(APITestCase):
+    def test_creates_single_admin_if_none_exists_and_skips_when_present(self):
+        from unittest.mock import patch
+        from django.core.management import call_command
+        from django.db.models import Q
+
+        User = get_user_model()
+        self.assertEqual(User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).count(), 0)
+
+        with patch.dict('os.environ', {
+            'DJANGO_ADMIN_EMAIL': 'admin@athenia.local',
+            'DJANGO_ADMIN_PASSWORD': 'StrongTestPassword123!',
+        }):
+            call_command('ensure_admin')
+            admins = User.objects.filter(Q(is_staff=True) | Q(is_superuser=True))
+            self.assertEqual(admins.count(), 1)
+            admin = admins.first()
+            self.assertEqual(admin.email, 'admin@athenia.local')
+            self.assertTrue(admin.is_staff)
+            self.assertTrue(admin.is_superuser)
+            self.assertTrue(admin.check_password('StrongTestPassword123!'))
+
+            # Deuxième appel : aucun deuxième admin créé même si l'email change
+            with patch.dict('os.environ', {'DJANGO_ADMIN_EMAIL': 'other@athenia.local'}):
+                call_command('ensure_admin')
+            self.assertEqual(User.objects.filter(Q(is_staff=True) | Q(is_superuser=True)).count(), 1)
+
+
+class AdminUserManagementApiTests(APITestCase):
+    def setUp(self):
+        User = get_user_model()
+        self.student = User.objects.create_user(
+            username='stu@example.com', email='stu@example.com', password='Password123!', is_staff=False,
+        )
+        self.admin = User.objects.create_user(
+            username='adm@example.com',
+            email='adm@example.com',
+            password='Password123!',
+            is_staff=True,
+            is_superuser=True,
+        )
+
+    def test_me_exposes_is_staff_and_is_superuser(self):
+        self.client.force_authenticate(user=self.student)
+        res_stu = self.client.get('/api/auth/me/')
+        self.assertEqual(res_stu.status_code, 200)
+        self.assertFalse(res_stu.data['user']['is_staff'])
+        self.assertFalse(res_stu.data['user']['is_superuser'])
+
+        self.client.force_authenticate(user=self.admin)
+        res_adm = self.client.get('/api/auth/me/')
+        self.assertEqual(res_adm.status_code, 200)
+        self.assertTrue(res_adm.data['user']['is_staff'])
+        self.assertTrue(res_adm.data['user']['is_superuser'])
+
+    def test_student_is_forbidden_from_admin_user_management(self):
+        self.client.force_authenticate(user=self.student)
+        self.assertEqual(self.client.get('/api/auth/admin/users/').status_code, 403)
+        self.assertEqual(
+            self.client.post('/api/auth/admin/users/', {'email': 'x@example.com', 'password': 'Password123!'}, format='json').status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.patch(f'/api/auth/admin/users/{self.student.pk}/', {'is_staff': True}, format='json').status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.delete(f'/api/auth/admin/users/{self.student.pk}/').status_code,
+            403,
+        )
+
+    def test_admin_can_list_create_update_and_delete_users(self):
+        self.client.force_authenticate(user=self.admin)
+
+        list_res = self.client.get('/api/auth/admin/users/')
+        self.assertEqual(list_res.status_code, 200)
+        self.assertEqual(len(list_res.data['users']), 2)
+
+        create_res = self.client.post(
+            '/api/auth/admin/users/',
+            {'email': 'newstu@example.com', 'password': 'StrongPassword123!', 'first_name': 'New', 'last_name': 'Stu'},
+            format='json',
+        )
+        self.assertEqual(create_res.status_code, 201)
+        new_id = create_res.data['user']['id']
+
+        patch_res = self.client.patch(
+            f'/api/auth/admin/users/{new_id}/',
+            {'is_active': False},
+            format='json',
+        )
+        self.assertEqual(patch_res.status_code, 200)
+        self.assertFalse(patch_res.data['user']['is_active'])
+
+        # Admin cannot disable or delete self
+        self.assertEqual(
+            self.client.patch(f'/api/auth/admin/users/{self.admin.pk}/', {'is_active': False}, format='json').status_code,
+            400,
+        )
+        self.assertEqual(
+            self.client.delete(f'/api/auth/admin/users/{self.admin.pk}/').status_code,
+            400,
+        )
+
+        del_res = self.client.delete(f'/api/auth/admin/users/{new_id}/')
+        self.assertEqual(del_res.status_code, 204)

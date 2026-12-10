@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Wordmark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { ErrorState, Skeleton } from "@/components/ui/states";
-import { useAuth } from "./auth-provider";
+import { useAuth, isAdminUser } from "./auth-provider";
 
 function ShellSkeleton() {
   return (
@@ -58,12 +58,56 @@ export function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** For /login & /register: bounce already-signed-in users to the app. */
-export function RedirectIfAuthenticated({ children, to = "/dashboard" }: { children: ReactNode; to?: string }) {
-  const { status } = useAuth();
+/** Admin route guard: restricts access to users with is_staff or is_superuser. */
+export function RequireAdmin({ children }: { children: ReactNode }) {
+  const { user, status } = useAuth();
   const router = useRouter();
+  const isAdmin = isAdminUser(user);
+
   useEffect(() => {
-    if (status === "authenticated") router.replace(to);
-  }, [status, router, to]);
+    if (status === "authenticated" && !isAdmin) {
+      router.replace("/dashboard");
+    }
+  }, [status, isAdmin, router]);
+
+  if (status !== "authenticated") return <ShellSkeleton />;
+  if (!isAdmin) {
+    return (
+      <div className="flex min-h-[60dvh] flex-col items-center justify-center p-6 text-center">
+        <ErrorState
+          title="Administrator access required"
+          description="You do not have permission to view this page. Redirecting to your student dashboard..."
+        />
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
+/** Student dashboard guard: redirects administrators to /admin so they don't see student-only actions. */
+export function RequireStudent({ children }: { children: ReactNode }) {
+  const { user, status } = useAuth();
+  const router = useRouter();
+  const isAdmin = isAdminUser(user);
+
+  useEffect(() => {
+    if (status === "authenticated" && isAdmin) {
+      router.replace("/admin");
+    }
+  }, [status, isAdmin, router]);
+
+  if (status !== "authenticated" || isAdmin) return <ShellSkeleton />;
+  return <>{children}</>;
+}
+
+/** For /login & /register: bounce already-signed-in users to the app. */
+export function RedirectIfAuthenticated({ children, to }: { children: ReactNode; to?: string }) {
+  const { user, status } = useAuth();
+  const router = useRouter();
+  const destination = to ?? (isAdminUser(user) ? "/admin" : "/dashboard");
+  useEffect(() => {
+    if (status === "authenticated") router.replace(destination);
+  }, [status, router, destination]);
   return <>{children}</>;
 }

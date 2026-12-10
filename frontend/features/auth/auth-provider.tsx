@@ -112,3 +112,7 @@ export function displayName(user: User | null) {
   const full = `${user.first_name} ${user.last_name}`.trim();
   return full || user.email.split("@")[0];
 }
+
+export function isAdminUser(user: User | null | undefined): boolean {
+  return Boolean(user && (user.is_staff || user.is_superuser));
+}

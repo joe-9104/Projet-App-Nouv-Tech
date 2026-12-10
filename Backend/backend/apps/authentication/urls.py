@@ -1,6 +1,8 @@
 from django.urls import path
 
 from .views import (
+    AdminUserDetailView,
+    AdminUserListCreateView,
     ChangePasswordView,
     CsrfView,
     GoogleLoginView,
@@ -24,4 +26,6 @@ urlpatterns = [
     path('password-reset/confirm/', PasswordResetConfirmView.as_view(), name='auth-password-reset-confirm'),
     path('google/', GoogleLoginView.as_view(), name='auth-google'),
     path('csrf/', CsrfView.as_view(), name='auth-csrf'),
+    path('admin/users/', AdminUserListCreateView.as_view(), name='auth-admin-users'),
+    path('admin/users/<int:pk>/', AdminUserDetailView.as_view(), name='auth-admin-user-detail'),
 ]

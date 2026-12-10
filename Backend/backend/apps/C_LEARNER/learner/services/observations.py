@@ -215,6 +215,7 @@ def record_activity(payload: dict) -> Dict[str, Any]:
 
     recorded = 0
     skipped = 0
+    invalid_count = 0
     rejected: List[Dict[str, Any]] = []
 
     with transaction.atomic():
@@ -321,6 +322,13 @@ def record_activity(payload: dict) -> Dict[str, Any]:
                     continue
 
                 is_valid = confidence != QuestionConcept.MappingConfidence.LOW
+                if not is_valid:
+                    invalid_count += 1
+                logger.info(
+                    '[C][OBSERVATION][VALIDATION] attempt_id=%s question_id=%s concept_code=%s is_correct=%s mapping_confidence=%s is_valid=%s reason=%s',
+                    attempt.id, qid, link.concept.code, raw_is_correct, confidence, is_valid,
+                    None if is_valid else 'low_mapping_confidence',
+                )
                 created = _save_observation(
                     student=student,
                     question=question,
@@ -340,6 +348,10 @@ def record_activity(payload: dict) -> Dict[str, Any]:
                 else:
                     skipped += 1
 
+    logger.info(
+        '[C][OBSERVATIONS][SUMMARY] attempt_id=%s activity_id=%s document_id=%s recorded=%d skipped=%d invalid=%d rejected=%d',
+        attempt.id, activity_uuid, document_id, recorded, skipped, invalid_count, len(rejected),
+    )
     return {
         'recorded': recorded,
         'skipped': skipped,
