@@ -2,10 +2,18 @@
 import logging
 import os
 from importlib import import_module
+from dotenv import load_dotenv
 
 from django.conf import settings
 from django.utils.module_loading import import_string
-
+load_dotenv(
+    os.path.join(
+        os.path.dirname(__file__),
+        '..',
+        '..',
+        '.env.b'
+    )
+)
 logger = logging.getLogger(__name__)
 
 DEFAULT_PROVIDER = 'apps.B_GENERATION.quizzes.services.history.LocalHistoryProfileProvider'
