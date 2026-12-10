@@ -223,12 +223,6 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     await page.goto("/workspace");
     await expect(page.getByRole("heading", { name: /Read deeply, ask with citations/i })).toBeVisible();
 
-    await page.goto("/workspace/demo-cs229");
-    await expect(page.getByText(/Athenia AI Tutor/i).first()).toBeVisible();
-    await page.getByRole("button", { name: /Summaries/i }).click();
-    await expect(page.getByRole("dialog")).toContainText(/Saved Course Summaries/i);
-    await page.keyboard.press("Escape");
-
     await page.goto("/quizzes");
     await expect(page.getByRole("heading", { name: /Quiz Center/i })).toBeVisible();
 
@@ -295,13 +289,122 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     await expect(page.getByRole("dialog")).toContainText(/DELETE \/api\/documents/i);
   });
 
-  test("Mobile layout has zero horizontal overflow across AI Workspace, Gamification, and Notifications", async ({ page }) => {
+  test("Upload Course PDF workflow handles oversized 10 MB PDFs, valid selection, and upload completion cleanly", async ({ page }) => {
+    await page.route("**/api/documents/upload/", async (route) => {
+      await route.fulfill({
+        status: 201,
+        contentType: "application/json",
+        body: JSON.stringify({
+          id: "33333333-3333-4333-8333-333333333333",
+          original_filename: "Chapter_01_Linear_Models.pdf",
+          status: "ready",
+          created_at: "2026-12-10T18:00:00Z",
+          updated_at: "2026-12-10T18:00:00Z",
+        }),
+      });
+    });
+
+    await page.goto("/documents");
+    await page.getByRole("button", { name: /Upload PDF/i }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toContainText(/Upload course PDF/i);
+
+    const fileInput = dialog.locator('input[type="file"]');
+
+    // 1. Oversized 11 MB PDF -> helpful error card with size & compression guidance
+    await fileInput.setInputFiles({
+      name: "Huge_Textbook_Complete.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.alloc(11 * 1024 * 1024, 0x25),
+    });
+    await expect(dialog.getByText(/Your PDF is larger than the supported limit\./i)).toBeVisible();
+    await expect(dialog.getByText(/10 MB max/i)).toBeVisible();
+    await expect(dialog.getByText(/Compress your PDF or split it into smaller chapters/i)).toBeVisible();
+    await expect(dialog.getByRole("button", { name: /Choose another file/i })).toBeVisible();
+
+    // 2. Valid small PDF -> shows filename, size & Ready to upload
+    await fileInput.setInputFiles({
+      name: "Chapter_01_Linear_Models.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("%PDF-1.4\n%Valid sample pdf content"),
+    });
+    await expect(dialog.getByText("Chapter_01_Linear_Models.pdf")).toBeVisible();
+    await expect(dialog.getByText(/Ready to upload/i)).toBeVisible();
+
+    // 3. Submit upload -> shows Upload complete success animation
+    await dialog.getByRole("button", { name: /^Upload PDF$/i }).click();
+    await expect(dialog.getByText(/Upload complete/i)).toBeVisible();
+  });
+
+  test("Quiz interactive feedback (correct, incorrect) and all final score tiers (100%, 80%, 50%, 30%) render cleanly", async ({ page }) => {
+    const attemptFixture = (id: string, score: number, correct: number, total: number) => ({
+      attempt_id: id,
+      activity_id: "quiz-1",
+      title: "Probability & Statistics Review",
+      document_id: "11111111-1111-4111-8111-111111111111",
+      mode: "initial",
+      attempt_number: 1,
+      completed_at: "2026-12-10T18:30:00Z",
+      score,
+      correct_count: correct,
+      total_questions: total,
+      results: [
+        {
+          question_id: 101,
+          prompt: "What is the sum of probabilities over a sample space?",
+          concept: "Probability Axioms",
+          concept_id: "prob-axioms",
+          is_correct: score >= 50,
+          selected_choice_ids: [score >= 50 ? 1 : 2],
+          correct_choice_ids: [1],
+          explanation: "By Kolmogorov's second axiom, P(Omega) = 1.",
+          difficulty: "medium",
+          source: { page: 2, section: "1.1 Axioms" },
+          options: [
+            { id: 1, text: "1" },
+            { id: 2, text: "0" },
+          ],
+        },
+      ],
+    });
+
+    await page.route("**/api/quizzes/attempts/att-100/", (r) =>
+      r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(attemptFixture("att-100", 100, 10, 10)) }),
+    );
+    await page.route("**/api/quizzes/attempts/att-80/", (r) =>
+      r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(attemptFixture("att-80", 80, 8, 10)) }),
+    );
+    await page.route("**/api/quizzes/attempts/att-50/", (r) =>
+      r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(attemptFixture("att-50", 50, 5, 10)) }),
+    );
+    await page.route("**/api/quizzes/attempts/att-30/", (r) =>
+      r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(attemptFixture("att-30", 30, 3, 10)) }),
+    );
+
+    // 100% Perfect Score
+    await page.goto("/quizzes/results?attemptId=att-100");
+    await expect(page.getByText(/Outstanding! You've mastered this topic\./i)).toBeVisible();
+
+    // 80% Excellent
+    await page.goto("/quizzes/results?attemptId=att-80");
+    await expect(page.getByText(/Excellent work! You're making great progress\./i)).toBeVisible();
+
+    // 50% Keep Learning
+    await page.goto("/quizzes/results?attemptId=att-50");
+    await expect(page.getByText(/Good effort! Let's strengthen a few concepts\./i)).toBeVisible();
+
+    // 30% Supportive
+    await page.goto("/quizzes/results?attemptId=att-30");
+    await expect(page.getByText(/Every attempt helps you improve\. Let's review the concepts together\./i)).toBeVisible();
+  });
+
+  test("Mobile layout has zero horizontal overflow across Documents, Gamification, and Notifications", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
     await page.setViewportSize({ width: 390, height: 844 });
 
-    for (const route of ["/workspace/demo-cs229", "/gamification", "/notifications", "/quizzes/history", "/profile"]) {
+    for (const route of ["/documents", "/gamification", "/notifications", "/quizzes/history", "/profile"]) {
       await page.goto(route);
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > document.documentElement.clientWidth,

@@ -92,6 +92,18 @@ export const quizzesApi = {
   submit: (quizId: string, answers: Record<string, string>) =>
     api.post<BackendQuizAttemptDetail>(`/quizzes/${quizId}/submit/`, { answers }),
 
+  checkQuestion: (quizId: string, questionId: string, choiceId: string) =>
+    api.post<{
+      question_id: number;
+      is_correct: boolean;
+      correct_choice_ids: number[];
+      correct_id: string | null;
+      explanation: string;
+      source: { page?: number; section?: string } | null;
+    }>(`/quizzes/${quizId}/questions/${questionId}/check/`, {
+      choice_id: Number(choiceId),
+    }),
+
   history: () => api.get<BackendQuizHistoryRow[]>("/quizzes/history/"),
 
   attemptDetail: (attemptId: string) =>

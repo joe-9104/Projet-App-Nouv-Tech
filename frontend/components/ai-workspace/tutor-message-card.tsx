@@ -1,20 +1,21 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import {
   AlertCircle,
   ArrowUpRight,
   BookMarked,
   BookOpen,
   Check,
+  ChevronDown,
   Copy,
-  DatabaseZap,
   Image as ImageIcon,
+  Layers,
   Quote,
   RefreshCw,
   Sparkles,
 } from "lucide-react";
-import { motion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -41,17 +42,40 @@ interface TutorMessageCardProps {
 
 function FormattedContent({ content }: { content: string }) {
   return (
-    <div className="space-y-2 text-[13.5px] leading-[21px] text-fg/90">
+    <div className="space-y-2.5 text-[13.5px] leading-[22px] text-fg/90">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          h1: ({ children }) => <h3 className="mt-3 text-[14.5px] font-semibold text-fg">{children}</h3>,
-          h2: ({ children }) => <h3 className="mt-3 text-[14.5px] font-semibold text-fg">{children}</h3>,
-          h3: ({ children }) => <h4 className="mt-3 text-[13.5px] font-semibold text-fg">{children}</h4>,
-          p: ({ children }) => <p>{children}</p>,
-          strong: ({ children }) => <strong className="font-semibold text-fg">{children}</strong>,
-          ul: ({ children }) => <ul className="list-disc space-y-1.5 pl-5 marker:text-champagne">{children}</ul>,
-          ol: ({ children }) => <ol className="list-decimal space-y-1.5 pl-5">{children}</ol>,
+          h1: ({ children }) => (
+            <h3 className="mt-3.5 border-b border-line-subtle pb-1.5 text-[15px] font-semibold tracking-[-0.015em] text-fg first:mt-0">
+              {children}
+            </h3>
+          ),
+          h2: ({ children }) => (
+            <h3 className="mt-3.5 text-[14.5px] font-semibold tracking-[-0.01em] text-fg first:mt-0">
+              {children}
+            </h3>
+          ),
+          h3: ({ children }) => (
+            <h4 className="mt-3 text-[13.5px] font-semibold text-fg first:mt-0">{children}</h4>
+          ),
+          p: ({ children }) => <p className="leading-[22px]">{children}</p>,
+          strong: ({ children }) => (
+            <strong className="font-semibold text-fg">{children}</strong>
+          ),
+          blockquote: ({ children }) => (
+            <blockquote className="my-2 rounded-r-lg border-l-2 border-gold bg-gold-tint/45 px-3 py-2 text-[13px] text-fg">
+              {children}
+            </blockquote>
+          ),
+          ul: ({ children }) => (
+            <ul className="list-disc space-y-1.5 pl-5 marker:text-champagne">{children}</ul>
+          ),
+          ol: ({ children }) => (
+            <ol className="list-decimal space-y-1.5 pl-5 marker:font-mono marker:text-xs marker:text-fg-2">
+              {children}
+            </ol>
+          ),
           code: ({ className, children }) =>
             className ? (
               <code className="font-mono text-[12px]">{children}</code>
@@ -61,7 +85,7 @@ function FormattedContent({ content }: { content: string }) {
               </code>
             ),
           pre: ({ children }) => (
-            <pre className="overflow-x-auto rounded-lg border border-line bg-canvas px-3 py-2 leading-5 text-fg">
+            <pre className="overflow-x-auto rounded-lg border border-line bg-canvas px-3 py-2.5 leading-5 text-fg">
               {children}
             </pre>
           ),
@@ -140,15 +164,14 @@ export function TutorMessageCard({
   message,
   isLatestAssistant,
   isSearching,
-  isIndexing,
   canRetry,
   onRetry,
-  onIndexDocument,
   onCiteClick,
   onFollowUpClick,
   onSaveSummary,
 }: TutorMessageCardProps) {
   const [copied, setCopied] = useState(false);
+  const [sourcesExpanded, setSourcesExpanded] = useState(false);
 
   const handleCopy = async () => {
     const passageText =
@@ -203,12 +226,8 @@ export function TutorMessageCard({
     );
   }
 
-  const needsIndex = message.searchStatus === "not_indexed" || message.errorStatus === 409;
-  const isError = message.mode === "error" && !needsIndex;
-  const showPassages =
-    message.passages &&
-    message.passages.length > 0 &&
-    (message.mode === "rag" || message.mode === "demo");
+  const isError = message.mode === "error";
+  const hasPassages = Boolean(message.passages && message.passages.length > 0);
 
   return (
     <motion.div
@@ -262,42 +281,6 @@ export function TutorMessageCard({
               <FormattedContent content={message.content} />
             )}
 
-            {/* Inline Index CTA when document is not indexed yet */}
-            {needsIndex && onIndexDocument && (
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gold-line bg-gold-tint/70 px-3 py-2">
-                <p className="text-xs text-gold-ink">
-                  Index this document into semantic chunks to unlock grounded citations.
-                </p>
-                <Button
-                  size="xs"
-                  variant="gold"
-                  loading={isIndexing}
-                  onClick={onIndexDocument}
-                >
-                  <DatabaseZap className="size-3.5" />
-                  Index document now
-                </Button>
-              </div>
-            )}
-
-            {/* Retrieved Grounded Passages */}
-            {showPassages && (
-              <div className="mt-3 space-y-2 border-t border-line-subtle pt-3">
-                <p className="eyebrow">
-                  {message.mode === "rag" ? "Retrieved Passages (Live)" : "Grounded Passages"}
-                </p>
-                <div className="space-y-2">
-                  {message.passages!.map((passage) => (
-                    <PassageExcerpt
-                      key={passage.chunkId}
-                      passage={passage}
-                      onCiteClick={onCiteClick}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
-
             {/* Clickable Source Citation Chips */}
             {message.citations && message.citations.length > 0 && (
               <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line-subtle pt-2.5">
@@ -315,13 +298,60 @@ export function TutorMessageCard({
               </div>
             )}
 
+            {/* Collapsible Sources & Retrieved Context (hidden by default for clean reading) */}
+            {hasPassages && (
+              <div className="mt-3 border-t border-line-subtle pt-2.5">
+                <button
+                  type="button"
+                  aria-expanded={sourcesExpanded}
+                  onClick={() => setSourcesExpanded((prev) => !prev)}
+                  className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs font-medium text-fg-2 transition-colors hover:bg-canvas hover:text-fg"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Layers className="size-3.5 text-champagne" aria-hidden />
+                    <span>Sources &amp; Retrieved Context</span>
+                    <span className="rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] text-fg-3">
+                      {message.passages!.length}
+                    </span>
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "size-3.5 text-fg-3 transition-transform duration-200",
+                      sourcesExpanded && "rotate-180",
+                    )}
+                    aria-hidden
+                  />
+                </button>
+
+                <AnimatePresence initial={false}>
+                  {sourcesExpanded && (
+                    <motion.div
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: "auto" }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="mt-2 space-y-2">
+                        {message.passages!.map((passage) => (
+                          <PassageExcerpt
+                            key={passage.chunkId}
+                            passage={passage}
+                            onCiteClick={onCiteClick}
+                          />
+                        ))}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+
             {/* Response utility bar */}
             {!isError && (
               <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line-subtle pt-2">
                 <span className="font-mono text-[10px] text-fg-3">
-                  {message.mode === "demo"
-                    ? "Sample tutor preview"
-                    : "POST /api/documents/search/"}
+                  Athenia AI · Grounded in your course
                 </span>
                 <div className="flex items-center gap-1">
                   {onSaveSummary && (

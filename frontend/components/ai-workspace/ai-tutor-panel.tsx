@@ -6,7 +6,6 @@ import {
   AlignLeft,
   ArrowUp,
   BookMarked,
-  DatabaseZap,
   Feather,
   FileText,
   Lightbulb,
@@ -84,7 +83,7 @@ export function AiTutorPanel({
 
   const { messages, appendMessage, replaceLastAssistant, clearConversation } =
     useWorkspaceConversation(documentId);
-  const { isSearching, submitQuery, retryLast, canRetry } = useRagTutor({
+  const { isSearching, loadingStage, submitQuery, retryLast, canRetry } = useRagTutor({
     documentId,
     appendMessage,
     replaceLastAssistant,
@@ -230,7 +229,7 @@ export function AiTutorPanel({
                   <PreviewBadge feature="aiChat" />
                 ) : (
                   <Badge tone="gold" className="text-[10px]">
-                    RAG Search · Live
+                    Athenia AI · Live
                   </Badge>
                 )}
               </div>
@@ -383,7 +382,9 @@ export function AiTutorPanel({
                     <span className="size-1.5 rounded-full bg-gold animate-typing [animation-delay:360ms]" />
                   </span>
                   <span className="text-xs font-medium text-fg-2">
-                    {isDemo ? "Grounding response with citations…" : "Searching indexed chunks…"}
+                    {loadingStage === "generating"
+                      ? "Preparing your answer…"
+                      : "Understanding your course…"}
                   </span>
                 </div>
               </div>

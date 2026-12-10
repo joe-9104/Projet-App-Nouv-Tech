@@ -12,20 +12,30 @@ def error(code, message, path=''):
     return {'code': code, 'message': message, 'path': path}
 
 
+def _repair_invalid_json_escapes(text):
+    """Double les backslashes invalides en JSON (ex: formules LaTeX \\in, \\lambda, \\{)."""
+    return re.sub(r'\\(?!["\\/bfnrt]|u[0-9a-fA-F]{4})', r'\\\\', text)
+
+
 def parse_llm_json(text):
-    """Extrait un objet JSON d'un texte (tolere les balises ```json)."""
+    """Extrait un objet JSON d'un texte (tolere les balises ```json et echappements LaTeX)."""
     cleaned = re.sub(r'^```(?:json)?\s*|\s*```$', '', (text or '').strip())
-    try:
-        data = json.loads(cleaned)
-    except json.JSONDecodeError:
-        start, end = cleaned.find('{'), cleaned.rfind('}')
-        if start == -1 or end <= start:
-            return None
-        try:
-            data = json.loads(cleaned[start:end + 1])
-        except json.JSONDecodeError:
-            return None
-    return data if isinstance(data, dict) else None
+    candidates = [cleaned]
+    start, end = cleaned.find('{'), cleaned.rfind('}')
+    if start != -1 and end > start:
+        sliced = cleaned[start:end + 1]
+        if sliced != cleaned:
+            candidates.append(sliced)
+
+    for candidate in candidates:
+        for variant in (candidate, _repair_invalid_json_escapes(candidate)):
+            try:
+                data = json.loads(variant)
+            except json.JSONDecodeError:
+                continue
+            if isinstance(data, dict):
+                return data
+    return None
 
 
 def validate_text_generation(data, passage_count):

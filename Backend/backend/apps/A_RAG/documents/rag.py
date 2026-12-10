@@ -150,7 +150,13 @@ class SentenceTransformerEncoder:
         return [v.tolist() if hasattr(v, 'tolist') else list(v) for v in vectors]
 
 
+_ENCODER_CACHE = {}
+
+
 def get_embedding_encoder():
-    import os
     model_name = getattr(settings, 'RAG_EMBEDDING_MODEL', 'paraphrase-multilingual-MiniLM-L12-v2')
-    return SentenceTransformerEncoder(model_name)
+    encoder = _ENCODER_CACHE.get(model_name)
+    if encoder is None:
+        encoder = SentenceTransformerEncoder(model_name)
+        _ENCODER_CACHE[model_name] = encoder
+    return encoder
