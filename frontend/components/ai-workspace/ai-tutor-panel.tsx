@@ -201,9 +201,10 @@ export function AiTutorPanel({
   };
 
   const starterPrompts = [
-    "Explain the main ideas of this lesson in simple words",
-    `What are the most important things to remember on Page ${currentPage}?`,
-    "Give me a short summary of this document for exam revision",
+    "What are the key definitions, formulas, and concepts to know from this course?",
+    `Explain Page ${currentPage} step by step with a concrete example`,
+    "What are the most likely exam questions and common mistakes on this topic?",
+    "Give me a structured revision sheet with the main takeaways",
   ];
 
   const isDocProcessing = !isDemo && (documentStatus === "pending" || documentStatus === "processing");
