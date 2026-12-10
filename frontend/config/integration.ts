@@ -55,8 +55,18 @@ export const INTEGRATION = {
   analytics: {
     status: "live",
     label: "Learning analytics & learner model",
-    endpoints: ["GET /api/learning/profile/"],
-    note: "Displays real concept mastery and observation evidence from System C.",
+    endpoints: ["GET /api/learning/profile/", "GET /api/learning/observations/"],
+    note: "Displays real concept mastery, confidence weights, and detailed observation history from System C.",
+  },
+  concepts: {
+    status: "live",
+    label: "Concept catalog & moderation",
+    endpoints: [
+      "GET/POST /api/learning/concepts/",
+      "GET /api/learning/proposals/",
+      "GET/PATCH /api/learning/question-concepts/",
+    ],
+    note: "Concept catalog browsing for students; creation, proposal moderation, and mapping inspection for staff.",
   },
   recommendations: {
     status: "live",

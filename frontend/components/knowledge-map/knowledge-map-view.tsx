@@ -21,6 +21,7 @@ import { PreviewBanner } from "@/components/preview";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { PageHeader } from "@/components/ui/surface";
 import { TabList, Tabs } from "@/components/ui/tabs";
 import { useLearnerModel } from "@/features/analytics/use-learner-model";
@@ -392,6 +393,31 @@ export function KnowledgeMapView({
       </Enter>
 
       {/* Main Split Workspace: SVG Atlas + Concept Exploration Inspector */}
+      {fullModel.isLoading ? (
+        <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+          <Skeleton className="h-[440px] rounded-xl lg:col-span-8" />
+          <Skeleton className="h-[440px] rounded-xl lg:col-span-4" />
+        </div>
+      ) : fullModel.isError ? (
+        <ErrorState
+          title="Could not load knowledge map"
+          description="Verify you are signed in and the Django backend is reachable, then retry."
+          onRetry={fullModel.refetch}
+        />
+      ) : fullModel.allConcepts.length === 0 ? (
+        <div className="rounded-xl border border-line bg-surface p-6 shadow-xs">
+          <EmptyState
+            icon={Search}
+            title="No concepts observed yet"
+            description="Complete a quiz generated from your course documents to start populating your real concept mastery map."
+            action={
+              <Button asChild variant="gold" size="sm">
+                <Link href="/quizzes">Go to Quiz Center</Link>
+              </Button>
+            }
+          />
+        </div>
+      ) : (
       <Enter
         delay={0.05}
         className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"
@@ -447,6 +473,7 @@ export function KnowledgeMapView({
           />
         </div>
       </Enter>
+      )}
 
       {/* Mobile Inspector Dialog (< lg) */}
       <Dialog

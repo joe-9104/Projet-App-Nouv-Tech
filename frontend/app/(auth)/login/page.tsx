@@ -10,7 +10,7 @@ import { motion } from "motion/react";
 import { toast } from "sonner";
 import { AuthShell } from "@/features/auth/auth-shell";
 import { RedirectIfAuthenticated } from "@/features/auth/guards";
-import { useAuth } from "@/features/auth/auth-provider";
+import { isAdminUser, useAuth } from "@/features/auth/auth-provider";
 import { PasswordInput } from "@/features/auth/password-fields";
 import { GoogleSignInButton } from "@/features/auth/google-button";
 import { loginSchema, type LoginValues } from "@/features/auth/schemas";
@@ -25,7 +25,9 @@ const EASE = [0.22, 1, 0.36, 1] as const;
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const nextUrl = safeRedirect(searchParams.get("next"), "/dashboard");
+  const rawNext = searchParams.get("next");
+  const hasExplicitNext = Boolean(rawNext);
+  const nextUrl = safeRedirect(rawNext, "/dashboard");
   const { login, sessionExpired } = useAuth();
   const [serverError, setServerError] = useState<string | null>(null);
 
@@ -43,7 +45,12 @@ function LoginForm() {
     try {
       const user = await login(values);
       toast.success(`Welcome back${user.first_name ? `, ${user.first_name}` : ""}`);
-      router.replace(nextUrl);
+      const target = hasExplicitNext && nextUrl !== "/dashboard"
+        ? nextUrl
+        : isAdminUser(user)
+          ? "/admin"
+          : "/dashboard";
+      router.replace(target);
     } catch (err) {
       if (err instanceof ApiError) {
         setServerError(err.message);
@@ -54,7 +61,7 @@ function LoginForm() {
   }
 
   return (
-    <RedirectIfAuthenticated to={nextUrl}>
+    <RedirectIfAuthenticated to={hasExplicitNext ? nextUrl : undefined}>
       <AuthShell
         title="Sign in to Athenia"
         subtitle="Continue with your university courses, grounded AI workspace, and personal study plan."

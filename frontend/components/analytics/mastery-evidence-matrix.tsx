@@ -281,7 +281,7 @@ export function MasteryEvidenceMatrix({
                     : "fill-fg-2 font-mono text-[10px]"
                 }
               >
-                {obs === MIN_OBSERVATIONS ? "3 (gate)" : `${obs}`}
+                {obs === MIN_OBSERVATIONS ? `${MIN_OBSERVATIONS} (gate)` : `${obs}`}
               </text>
             </g>
           ))}

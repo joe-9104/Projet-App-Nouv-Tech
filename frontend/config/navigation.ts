@@ -1,4 +1,5 @@
 import {
+  Activity,
   Bell,
   BookOpenText,
   BrainCircuit,
@@ -6,15 +7,19 @@ import {
   GraduationCap,
   History,
   LayoutDashboard,
+  Link2,
   ListChecks,
   Network,
   Route,
   Settings,
+  ShieldCheck,
   Sparkles,
   Trophy,
   UserRound,
+  Users,
   type LucideIcon,
 } from "lucide-react";
+import type { User } from "@/types/api";
 
 export interface NavItem {
   href: string;
@@ -29,7 +34,8 @@ export interface NavGroup {
   items: NavItem[];
 }
 
-export const NAV_GROUPS: NavGroup[] = [
+/** Navigation Étudiant — inchangée. */
+export const studentNavigation: NavGroup[] = [
   {
     label: "Overview",
     items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
@@ -55,13 +61,40 @@ export const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+/** Navigation Administrateur dédiée (is_staff ou is_superuser). */
+export const adminNavigation: NavGroup[] = [
+  {
+    label: "Overview",
+    items: [{ href: "/admin", label: "Admin Dashboard", icon: LayoutDashboard }],
+  },
+  {
+    label: "Administration",
+    items: [
+      { href: "/admin/users", label: "User Management", icon: Users },
+      { href: "/concepts", label: "Concept Catalog", icon: BookOpenText },
+      { href: "/concepts/proposals", label: "Proposal Moderation", icon: ShieldCheck },
+      { href: "/concepts/associations", label: "Question-Concept Links", icon: Link2 },
+      { href: "/admin/learning/quiz-monitoring", label: "Quiz Monitoring", icon: ListChecks },
+      { href: "/admin/learning/observation-monitoring", label: "Observation Monitoring", icon: Activity },
+    ],
+  },
+];
+
+export const NAV_GROUPS: NavGroup[] = studentNavigation;
+
+export function getNavigationForUser(user: User | null | undefined): NavGroup[] {
+  if (!user) return [];
+  if (user.is_staff || user.is_superuser) return adminNavigation;
+  return studentNavigation;
+}
+
 export const ACCOUNT_ITEMS: NavItem[] = [
   { href: "/notifications", label: "Notifications", icon: Bell },
   { href: "/profile", label: "Profile", icon: UserRound },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
-export const ALL_NAV: NavItem[] = [...NAV_GROUPS.flatMap((g) => g.items), ...ACCOUNT_ITEMS];
+export const ALL_NAV: NavItem[] = [...studentNavigation.flatMap((g) => g.items), ...ACCOUNT_ITEMS];
 
 export const PAGE_TITLES: Record<string, string> = {
   "/dashboard": "Dashboard",
@@ -77,10 +110,21 @@ export const PAGE_TITLES: Record<string, string> = {
   "/notifications": "Notifications",
   "/profile": "Profile",
   "/settings": "Settings",
+  "/admin": "Admin Dashboard",
+  "/admin/users": "User Management",
+  "/admin/learning/quiz-monitoring": "Quiz Monitoring",
+  "/admin/learning/observation-monitoring": "Observation Monitoring",
+  "/concepts": "Concept Catalog",
+  "/concepts/proposals": "Proposal Moderation",
+  "/concepts/associations": "Question-Concept Links",
 };
 
 export function isActive(pathname: string, item: NavItem) {
   if (item.href === "/quizzes" && pathname.startsWith("/quizzes/history")) return false;
+  if (item.href === "/concepts" && (pathname.startsWith("/concepts/proposals") || pathname.startsWith("/concepts/associations"))) {
+    return false;
+  }
+  if (item.href === "/admin" && pathname !== "/admin") return false;
   if (pathname === item.href || pathname.startsWith(`${item.href}/`)) return true;
   return item.match?.some((m) => pathname.startsWith(m)) ?? false;
 }

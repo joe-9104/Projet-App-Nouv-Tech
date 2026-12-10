@@ -42,10 +42,10 @@
 | [ ] | System A | `DELETE` | `/api/documents/{id}/` | Delete document and cascade chunks, extracted data, and figure assets | `features/documents/documents.api.ts` (`remove`) |
 | [ ] | System B (+ A) | `POST` | `/api/ai/chat/` | Grounded AI explanation using System A chunks + page citations + visual assets | `features/ai/ai.api.ts` (`chat`) |
 | [ ] | System B (+ A) | `POST` | `/api/ai/transform/` | Transform selected passage (`explain`, `summarize`, `simplify`, `notes`) | `features/ai/ai.api.ts` (`transform`) |
-| [ ] | System B (+ A) | `POST` | `/api/quizzes/generate/` | Generate calibrated QCMs grounded in document/course/concepts | `features/quizzes/quizzes.api.ts` (`generate`) |
-| [ ] | System B → C | `POST` | `/api/quizzes/{id}/submit/` | Grade answers server-side, return corrections, emit `SystemBToCActivityPayload` to System C | `features/quizzes/quizzes.api.ts` (`submit`) |
-| [ ] | System B / C | `GET` | `/api/quizzes/history/` | List completed evaluation attempts + summary KPIs | `features/quizzes/quizzes.api.ts` (`history`) |
-| [ ] | System B / C | `GET` | `/api/quizzes/attempts/{id}/` | Return full question-by-question corrections for Results & History dialog | `components/quizzes/quiz-results-client.tsx`, `quiz-history-view.tsx` |
+| [x] | System B (+ A) | `POST` | `/api/quizzes/generate/` | Generate calibrated QCMs grounded in document/course/concepts | `features/quizzes/quizzes.api.ts` (`generate`) |
+| [x] | System B → C | `POST` | `/api/quizzes/{id}/submit/` | Grade answers server-side, return corrections, emit `SystemBToCActivityPayload` to System C | `features/quizzes/quizzes.api.ts` (`submit`) |
+| [x] | System B / C | `GET` | `/api/quizzes/history/` | List completed evaluation attempts + summary KPIs | `features/quizzes/quizzes.api.ts` (`history`) |
+| [x] | System B / C | `GET` | `/api/quizzes/attempts/{id}/` | Return full question-by-question corrections for Results & History dialog | `components/quizzes/quiz-results-client.tsx`, `quiz-history-view.tsx` |
 
 ---
 
@@ -56,12 +56,12 @@
 | [ ] | System C + A | `GET` | `/api/courses/` | List student courses with document counts & mastery rollups | `features/courses/courses.api.ts` (`list`) |
 | [ ] | System C + A | `POST` | `/api/courses/` | Create a new course collection | `features/courses/courses.api.ts` (`create`) |
 | [ ] | System A | `PATCH` | `/api/documents/{id}/` | Assign `course_id` or update document metadata (replaces `athenia.document.courseMap`) | `features/documents/documents.api.ts` |
-| [ ] | System C | `GET` | `/api/analytics/concepts/` | Concept mastery, observations, confidence (`<3` obs = `unknown`), strong/weak | `features/analytics/analytics.api.ts` (`concepts`) |
-| [ ] | System C | `GET` | `/api/analytics/mastery-history/` | Weekly mastery progression (global + per course) | `features/analytics/analytics.api.ts` (`masteryHistory`) |
-| [ ] | System C | `GET` | `/api/analytics/study-activity/` | Mon–Sun study minutes + recent activity feed | `components/analytics/study-activity-section.tsx`, `student-dashboard.tsx` |
-| [ ] | System C | `GET` | `/api/analytics/profile-summary/` | Pedagogical profile summary for `/profile` | `components/account/pedagogical-profile-section.tsx` |
-| [ ] | System C | `GET` | `/api/analytics/knowledge-graph/` | Concept nodes, edges, and cross-course bridge notes | `features/analytics/analytics.api.ts` (`knowledgeGraph`) |
-| [ ] | System C | `GET` | `/api/recommendations/` | Prioritized study recommendations & weekly objectives | `features/recommendations/recommendations.api.ts` (`list`) |
+| [x] | System C | `GET` | `/api/learning/profile/` | Concept mastery, confidence, and observation counts (`<3` obs / low confidence handled) | `features/analytics/analytics.api.ts` (`profile`) |
+| [x] | System C | `GET` | `/api/learning/observations/` | Detailed student observation history with C2 usability & exclusion reasons | `features/analytics/analytics.api.ts` (`observations`) |
+| [x] | System C | `GET` | `/api/learning/recommendations/` | Prioritized study recommendations & cold-start diagnostic | `features/recommendations/recommendations.api.ts` (`list`) |
+| [x] | System C | `GET` / `POST` / `PATCH` | `/api/learning/concepts/` | Pedagogical concept catalog (browse/search for students, create/edit for staff) | `features/concepts/concepts.api.ts` |
+| [x] | System C | `GET` / `POST` | `/api/learning/proposals/` | Pending LLM concept proposal moderation (staff only) | `features/concepts/concepts.api.ts` |
+| [x] | System C | `GET` / `PATCH` | `/api/learning/question-concepts/` | Question-Concept association inspector & correction (staff only) | `features/concepts/concepts.api.ts` |
 | [ ] | System C | `POST` | `/api/study-plan/items/{id}/complete/` | Mark study plan item completed | `features/recommendations/use-study-plan.ts` |
 | [ ] | System C | `POST` | `/api/study-plan/items/{id}/snooze/` | Snooze study plan item until tomorrow | `features/recommendations/use-study-plan.ts` |
 | [ ] | System C | `POST` / `DELETE` | `/api/study-plan/blocks/` & `/{id}/` | Create / delete custom student study blocks | `features/recommendations/use-study-plan.ts` |
@@ -88,10 +88,10 @@
 | [ ] | System B | `GET` | `/api/summaries/` | List saved course summaries | `features/summaries/summaries.api.ts` (`list`) |
 | [ ] | System B | `POST` | `/api/summaries/` | Persist a saved summary (`document_id`, `title`, `content`, `source_pages`) | `features/summaries/summaries.api.ts` (`create`) |
 | [ ] | System B | `DELETE` | `/api/summaries/{id}/` | Delete a saved summary | `features/summaries/summaries.api.ts` (`remove`) |
-| [ ] | Auth | `PATCH` | `/api/auth/me/` | Update `first_name`, `last_name`, `email` | `features/profile/profile.api.ts` (`updateMe`) |
-| [ ] | Auth | `POST` | `/api/auth/password/change/` | Authenticated password change (preserving session) | `features/profile/profile.api.ts` (`changePassword`) |
-| [ ] | Auth | `POST` | `/api/auth/password-reset/` | Send password recovery email | `features/auth/password.api.ts` (`requestReset`) |
-| [ ] | Auth | `POST` | `/api/auth/password-reset/confirm/` | Confirm reset token and set new password | `features/auth/password.api.ts` (`confirmReset`) |
+| [x] | Auth | `PATCH` | `/api/auth/me/` | Update `first_name`, `last_name`, `email` | `features/profile/profile.api.ts` (`updateMe`) |
+| [x] | Auth | `POST` | `/api/auth/password/change/` | Authenticated password change (preserving session) | `features/profile/profile.api.ts` (`changePassword`) |
+| [x] | Auth | `POST` | `/api/auth/password-reset/` | Send password recovery email | `features/auth/password.api.ts` (`requestReset`) |
+| [x] | Auth | `POST` | `/api/auth/password-reset/confirm/` | Confirm reset token and set new password | `features/auth/password.api.ts` (`confirmReset`) |
 | [ ] | Auth / C | `GET` / `PATCH` | `/api/settings/` | Persist academic profile (`birth_date`, `program`, `institution`, `semester`) & study preferences | `components/account/account-views.tsx` |
 
 ---

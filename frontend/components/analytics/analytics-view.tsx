@@ -7,16 +7,18 @@ import { BrainCircuit, Network, Route, Sparkles } from "lucide-react";
 import { ConceptBreakdownTable } from "@/components/analytics/concept-breakdown-table";
 import { KnowledgeDistributionStrip } from "@/components/analytics/knowledge-distribution-strip";
 import { MasteryEvidenceMatrix } from "@/components/analytics/mastery-evidence-matrix";
+import { ObservationHistorySection } from "@/components/analytics/observation-history-section";
 import { StrongWeakLists } from "@/components/analytics/strong-weak-lists";
 import { StudyActivitySection } from "@/components/analytics/study-activity-section";
 import { Enter } from "@/components/motion";
 import { LearnerModeSwitch, PreviewBanner } from "@/components/preview";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/states";
+import { ErrorState, Skeleton } from "@/components/ui/states";
 import { PageHeader, Surface } from "@/components/ui/surface";
 import { TabList, Tabs } from "@/components/ui/tabs";
 import { useLearnerModel } from "@/features/analytics/use-learner-model";
 import { useLearnerDataMode } from "@/features/analytics/use-data-mode";
+import { MIN_OBSERVATIONS } from "@/lib/mastery";
 import type { MasteryState } from "@/types/learning";
 
 const MasteryTrajectoryChart = dynamic(
@@ -50,6 +52,7 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
   const [stateFilter, setStateFilter] = useState<MasteryState | "all">("all");
 
   const model = useLearnerModel(courseFilter);
+  const showEmpty = isZeroHistory || (!model.isLoading && !model.isError && model.allConcepts.length === 0);
 
   const courseTabs = useMemo(() => {
     const countsByCourse = new Map<string, number>();
@@ -73,7 +76,7 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
       <PageHeader
         eyebrow="Intelligence · Epistemic Learner Model"
         title="Learning Analytics"
-        description="Mastery measures demonstrated accuracy on calibrated concepts (≥ 3 observations); Confidence reflects evidence depth and recency. Unknown concepts are never counted as 0%."
+        description={`Mastery measures demonstrated accuracy on calibrated concepts (≥ ${MIN_OBSERVATIONS} observation); Confidence reflects evidence depth and recency. Unknown concepts are never counted as 0%.`}
         actions={
           <>
             <LearnerModeSwitch />
@@ -93,14 +96,30 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
         }
       />
 
-      {isZeroHistory ? (
+      {model.isLoading ? (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Skeleton className="h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" />
+            <Skeleton className="h-28 rounded-xl" />
+          </div>
+          <Skeleton className="h-72 rounded-xl" />
+        </div>
+      ) : model.isError ? (
+        <ErrorState
+          title="Could not load learning analytics"
+          description="Verify you are signed in and the Django backend is reachable, then retry."
+          onRetry={model.refetch}
+        />
+      ) : showEmpty ? (
         <Surface className="px-6 py-14 text-center">
           <div className="mx-auto mb-4 flex size-12 items-center justify-center rounded-xl border border-gold-line bg-gold-tint text-ink">
             <BrainCircuit className="size-6" />
           </div>
           <h2 className="text-lg font-semibold text-fg">No learning observations recorded yet</h2>
           <p className="mx-auto mt-2 max-w-lg text-sm leading-6 text-fg-2">
-            Athenia never fabricates mastery percentages or confidence scores. Complete your first diagnostic quiz or study a course PDF to start calibrating your learner model (minimum 3 observations per concept before a mastery tier is assigned).
+            Athenia never fabricates mastery percentages or confidence scores. Complete your first diagnostic quiz or study a course PDF to start calibrating your learner model.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button asChild variant="gold">
@@ -113,9 +132,6 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
               <Link href="/documents?upload=1">Upload course PDF</Link>
             </Button>
           </div>
-          <p className="mt-6 text-xs text-fg-3">
-            Estimated from available learning evidence — toggle “Sample preview” above to inspect the analytics layout with illustrative data.
-          </p>
         </Surface>
       ) : (
       <>
@@ -188,6 +204,13 @@ export function AnalyticsView({ initialCourseId }: { initialCourseId?: string })
         />
       </Enter>
       </>
+      )}
+
+      {/* Detailed LEARN-02 Observation History */}
+      {!model.isLoading && !model.isError && (
+        <Enter delay={0.18}>
+          <ObservationHistorySection />
+        </Enter>
       )}
     </div>
   );

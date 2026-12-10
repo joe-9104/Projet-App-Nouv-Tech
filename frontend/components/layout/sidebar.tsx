@@ -8,8 +8,8 @@ import { toast } from "sonner";
 import { Wordmark, LogoMark } from "@/components/brand";
 import { Tooltip } from "@/components/ui/tooltip";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { ACCOUNT_ITEMS, NAV_GROUPS, isActive, type NavItem } from "@/config/navigation";
-import { displayName, useAuth } from "@/features/auth/auth-provider";
+import { ACCOUNT_ITEMS, getNavigationForUser, isActive, type NavItem } from "@/config/navigation";
+import { displayName, isAdminUser, useAuth } from "@/features/auth/auth-provider";
 import { cn, initials } from "@/lib/utils";
 
 function NavLink({ item, collapsed, onNavigate }: { item: NavItem; collapsed: boolean; onNavigate?: () => void }) {
@@ -56,9 +56,11 @@ export function SidebarContent({
   onToggle?: () => void;
   onNavigate?: () => void;
 }) {
-  const { user, logout } = useAuth();
+  const { user, status, logout } = useAuth();
   const router = useRouter();
   const name = displayName(user);
+  const isAdmin = isAdminUser(user);
+  const navGroups = status === "authenticated" ? getNavigationForUser(user) : [];
 
   async function signOut() {
     try {
@@ -72,14 +74,19 @@ export function SidebarContent({
 
   return (
     <div className="flex h-full flex-col bg-ink text-side-text">
-      <div className={cn("flex h-14 shrink-0 items-center border-b border-graphite px-4", collapsed && "justify-center px-0")}>
-        <Link href="/dashboard" onClick={onNavigate} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-gold/70" aria-label="Athenia home">
+      <div className={cn("flex h-14 shrink-0 items-center justify-between border-b border-graphite px-4", collapsed && "justify-center px-0")}>
+        <Link href={isAdmin ? "/admin" : "/dashboard"} onClick={onNavigate} className="rounded-md outline-none focus-visible:ring-2 focus-visible:ring-gold/70" aria-label="Athenia home">
           {collapsed ? <LogoMark tone="light" className="size-7" /> : <Wordmark tone="light" />}
         </Link>
+        {!collapsed && isAdmin && (
+          <span className="rounded bg-gold/20 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-gold">
+            Admin
+          </span>
+        )}
       </div>
 
       <nav aria-label="Primary" className="flex-1 space-y-6 overflow-y-auto px-3 py-5">
-        {NAV_GROUPS.map((group) => (
+        {navGroups.map((group) => (
           <div key={group.label}>
             {!collapsed && <p className="mb-2 px-2.5 text-[10px] font-semibold uppercase tracking-[0.12em] text-side-muted/70">{group.label}</p>}
             {collapsed && <div className="mx-auto mb-2 h-px w-5 bg-graphite" />}

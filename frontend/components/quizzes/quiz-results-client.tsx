@@ -16,6 +16,7 @@ import { PageHeader, SectionHeader, Surface } from "@/components/ui/surface";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { Enter } from "@/components/motion";
 import { quizzesApi } from "@/features/quizzes/quizzes.api";
+import { analyticsApi, type BackendLearningObservation } from "@/features/analytics/analytics.api";
 import { formatDate } from "@/lib/utils";
 
 export function QuizResultsClient({
@@ -40,6 +41,21 @@ export function QuizResultsClient({
     staleTime: 30_000,
     retry: false,
   });
+
+  const obsQuery = useQuery({
+    queryKey: ["learning", "observations", "attempt", targetAttemptId],
+    queryFn: () => analyticsApi.observations({ attempt_id: targetAttemptId! }),
+    enabled: Boolean(targetAttemptId),
+    staleTime: 20_000,
+    retry: false,
+  });
+
+  const obsByQuestion = new Map<number, BackendLearningObservation[]>();
+  for (const obs of obsQuery.data?.observations ?? []) {
+    const list = obsByQuestion.get(obs.question_id) ?? [];
+    list.push(obs);
+    obsByQuestion.set(obs.question_id, list);
+  }
 
   if (historyQuery.isLoading || (targetAttemptId && detailQuery.isLoading)) {
     return (
@@ -216,6 +232,42 @@ export function QuizResultsClient({
                     {item.explanation}
                   </p>
                 )}
+
+                {(() => {
+                  const qObs = obsByQuestion.get(item.question_id) ?? [];
+                  if (obsQuery.isLoading) return null;
+                  if (obsQuery.isError) {
+                    return (
+                      <p className="mt-2 text-[11px] text-fg-3">
+                        System B graded · System C observation status unavailable.
+                      </p>
+                    );
+                  }
+                  if (qObs.length === 0) {
+                    return (
+                      <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px] text-fg-3">
+                        <Badge tone="neutral">Graded by B</Badge>
+                        <span>Not recorded in System C (no linked concept in catalog)</span>
+                      </div>
+                    );
+                  }
+                  const usableObs = qObs.filter((o) => o.used_in_mastery);
+                  return (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-2 text-[11px]">
+                      <Badge tone="neutral">Graded by B</Badge>
+                      <Badge tone="info">Recorded by C ({qObs.map((o) => o.concept_code).join(", ")})</Badge>
+                      {usableObs.length > 0 ? (
+                        <Badge tone="success">
+                          Used for mastery ({usableObs.map((o) => o.mapping_confidence).join(", ")})
+                        </Badge>
+                      ) : (
+                        <Badge tone="warning">
+                          Excluded from mastery ({qObs[0].exclusion_reason === "invalid_observation" ? "invalid" : "low confidence"})
+                        </Badge>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {attempt.document_id && item.source?.page && (
                   <div className="mt-2.5">

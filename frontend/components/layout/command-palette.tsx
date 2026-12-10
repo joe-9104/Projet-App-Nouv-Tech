@@ -20,7 +20,8 @@ import {
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Kbd } from "@/components/ui/surface";
-import { ALL_NAV } from "@/config/navigation";
+import { ACCOUNT_ITEMS, getNavigationForUser } from "@/config/navigation";
+import { useAuth } from "@/features/auth/auth-provider";
 import { useDocuments } from "@/features/documents/use-documents";
 import { useLearnerModel } from "@/features/analytics/use-learner-model";
 import { cn } from "@/lib/utils";
@@ -86,6 +87,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   const [cursor, setCursor] = useState(0);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const { user, status } = useAuth();
   const docs = useDocuments();
   const learner = useLearnerModel("all");
 
@@ -161,7 +163,12 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
       keywords: `${c.name} ${c.state}`,
     }));
 
-    const pages: Entry[] = ALL_NAV.map((n) => ({
+    const navItems =
+      status === "authenticated"
+        ? [...getNavigationForUser(user).flatMap((g) => g.items), ...ACCOUNT_ITEMS]
+        : [];
+
+    const pages: Entry[] = navItems.map((n) => ({
       id: n.href,
       group: "Pages",
       label: n.label,
@@ -172,7 +179,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
     }));
 
     return [...actions, ...documents, ...courses, ...concepts, ...pages];
-  }, [docs.data, learner.allConcepts]);
+  }, [docs.data, learner.allConcepts, status, user]);
 
   const entries = useMemo<Entry[]>(() => {
     const q = query.trim().toLowerCase();
