@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
   AlertTriangle,
@@ -9,6 +10,8 @@ import {
   FileText,
   FileUp,
   FolderOpen,
+  Loader2,
+  Sparkles,
   Upload,
   X,
 } from "lucide-react";
@@ -16,7 +19,8 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
-import { useUploadDocument } from "@/features/documents/use-documents";
+import { documentsApi } from "@/features/documents/documents.api";
+import { documentKeys, useUploadDocument } from "@/features/documents/use-documents";
 import { useDocumentCourseTags } from "@/features/courses/local-course-tags";
 import { ApiError } from "@/lib/api/errors";
 import { cn, formatBytes } from "@/lib/utils";
@@ -130,6 +134,7 @@ export function UploadDocumentDialog({
   defaultCourseId?: string;
 }) {
   const router = useRouter();
+  const qc = useQueryClient();
   const reduced = useReducedMotion();
   const inputRef = useRef<HTMLInputElement>(null);
   const upload = useUploadDocument();
@@ -139,19 +144,92 @@ export function UploadDocumentDialog({
   const [courseId] = useState<string>(defaultCourseId);
   const [dragging, setDragging] = useState(false);
   const [progress, setProgress] = useState(0);
+  const [phase, setPhase] = useState<"idle" | "uploading" | "processing" | "ready">("idle");
+  const [processingDocId, setProcessingDocId] = useState<string | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
   const [issue, setIssue] = useState<PdfValidationIssue | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
   const [uploadedName, setUploadedName] = useState<string | null>(null);
 
+  const pollStopRef = useRef(false);
+
   function reset() {
+    pollStopRef.current = true;
     setFile(null);
     setProgress(0);
+    setPhase("idle");
+    setProcessingDocId(null);
+    setElapsedSec(0);
     setIssue(null);
     setServerError(null);
     setDragging(false);
     setUploadedName(null);
     if (inputRef.current) inputRef.current.value = "";
   }
+
+  // Live elapsed timer & gentle asymptotic progress crawl during real backend processing
+  useEffect(() => {
+    if (phase !== "processing") return;
+    const started = performance.now();
+    const timer = window.setInterval(() => {
+      const sec = (performance.now() - started) / 1000;
+      setElapsedSec(sec);
+      setProgress((prev) =>
+        Math.max(prev, Math.min(94, Math.round(45 + 49 * (1 - Math.exp(-sec / 5.5))))),
+      );
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [phase]);
+
+  // Poll PostgreSQL via GET /api/documents/<id>/ while background extraction + indexing runs
+  useEffect(() => {
+    if (phase !== "processing" || !processingDocId) return;
+    pollStopRef.current = false;
+    let active = true;
+
+    const poll = async () => {
+      while (active && !pollStopRef.current) {
+        await new Promise((r) => window.setTimeout(r, 1200));
+        if (!active || pollStopRef.current) break;
+        try {
+          const latest = await documentsApi.get(processingDocId);
+          const st = String(latest.status).toLowerCase();
+          if (st === "ready") {
+            qc.invalidateQueries({ queryKey: documentKeys.all });
+            setProgress(100);
+            setPhase("ready");
+            setUploadedName(latest.original_filename);
+            toast.success("PDF ready for AI study & quizzes", {
+              description: latest.original_filename,
+              action: {
+                label: "Open workspace",
+                onClick: () => router.push(`/workspace/${latest.id}`),
+              },
+            });
+            window.setTimeout(() => {
+              reset();
+              onOpenChange(false);
+            }, 900);
+            break;
+          }
+          if (st === "error" || st === "failed") {
+            qc.invalidateQueries({ queryKey: documentKeys.all });
+            setPhase("idle");
+            setProgress(0);
+            setServerError("Processing failed on this PDF. Try uploading a clean text-based PDF.");
+            break;
+          }
+        } catch {
+          // Keep polling on transient error
+        }
+      }
+    };
+
+    void poll();
+    return () => {
+      active = false;
+    };
+  }, [onOpenChange, phase, processingDocId, qc, router]);
 
   function openPicker() {
     if (inputRef.current) {
@@ -181,32 +259,44 @@ export function UploadDocumentDialog({
   }
 
   async function handleUpload() {
-    if (!file || upload.isPending) return;
+    if (!file || upload.isPending || phase === "processing") return;
     setIssue(null);
     setServerError(null);
+    setPhase("uploading");
+    setElapsedSec(0);
     setProgress(8);
     try {
       const created = await upload.mutateAsync({
         file,
-        onProgress: (f) => setProgress(Math.max(8, Math.round(f * 100))),
+        onProgress: (f) => setProgress(Math.min(44, Math.max(8, Math.round(f * 44)))),
       });
       if (courseId && courseId !== "unassigned") {
         assignCourse(created.id, courseId);
       }
-      setProgress(100);
-      setUploadedName(created.original_filename);
-      toast.success("PDF uploaded to your library", {
-        description: created.original_filename,
-        action: {
-          label: "Open workspace",
-          onClick: () => router.push(`/workspace/${created.id}`),
-        },
-      });
-      window.setTimeout(() => {
-        reset();
-        onOpenChange(false);
-      }, 900);
+
+      const st = String(created.status).toLowerCase();
+      if (st === "ready") {
+        setProgress(100);
+        setPhase("ready");
+        setUploadedName(created.original_filename);
+        toast.success("PDF uploaded to your library", {
+          description: created.original_filename,
+          action: {
+            label: "Open workspace",
+            onClick: () => router.push(`/workspace/${created.id}`),
+          },
+        });
+        window.setTimeout(() => {
+          reset();
+          onOpenChange(false);
+        }, 900);
+      } else {
+        setProgress(45);
+        setProcessingDocId(created.id);
+        setPhase("processing");
+      }
     } catch (err) {
+      setPhase("idle");
       setProgress(0);
       setServerError(
         err instanceof ApiError ? err.message : "Upload failed. Check your connection and try again.",
@@ -214,7 +304,8 @@ export function UploadDocumentDialog({
     }
   }
 
-  const isSuccess = Boolean(uploadedName);
+  const isBusy = upload.isPending || phase === "processing";
+  const isSuccess = phase === "ready" && Boolean(uploadedName);
 
   return (
     <Dialog
@@ -370,22 +461,37 @@ export function UploadDocumentDialog({
           </motion.div>
 
           <AnimatePresence>
-            {upload.isPending && (
+            {isBusy && (
               <motion.div
                 key="progress"
                 initial={{ opacity: 0, y: 4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.2, ease: EASE }}
-                className="space-y-1.5"
+                className="space-y-2.5 rounded-xl border border-line bg-canvas/70 p-3.5"
               >
-                <div className="flex justify-between font-mono text-xs text-fg-2">
-                  <span>Uploading to Athenia…</span>
-                  <span className="tabular">{progress}%</span>
+                <div className="flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-2 font-medium text-fg">
+                    {phase === "processing" ? (
+                      <Sparkles className="size-3.5 text-gold-ink" aria-hidden />
+                    ) : (
+                      <Loader2 className="size-3.5 animate-spin text-gold-ink" aria-hidden />
+                    )}
+                    {phase === "uploading"
+                      ? "Uploading PDF…"
+                      : elapsedSec < 3
+                        ? "Extracting text & structure…"
+                        : "Indexing embeddings in PostgreSQL…"}
+                  </span>
+                  <span className="font-mono text-[11px] tabular text-fg-2">
+                    {phase === "processing" ? `${elapsedSec.toFixed(1)}s · ` : ""}
+                    {progress}%
+                  </span>
                 </div>
+
                 <div
                   role="progressbar"
-                  aria-label="Upload progress"
+                  aria-label="Upload and processing progress"
                   aria-valuemin={0}
                   aria-valuemax={100}
                   aria-valuenow={progress}
@@ -395,8 +501,18 @@ export function UploadDocumentDialog({
                     className="h-full rounded-full bg-gold"
                     initial={{ width: "0%" }}
                     animate={{ width: `${Math.min(100, Math.max(4, progress))}%` }}
-                    transition={{ duration: 0.25, ease: "easeOut" }}
+                    transition={{ duration: 0.35, ease: "easeOut" }}
                   />
+                </div>
+
+                <div className="flex items-center justify-between font-mono text-[10px] text-fg-3">
+                  <span className={phase === "processing" ? "font-semibold text-success" : "text-fg"}>
+                    1. Upload {phase === "processing" ? "✓" : ""}
+                  </span>
+                  <span className={phase === "processing" ? "font-semibold text-gold-ink" : ""}>
+                    2. Extract &amp; Index
+                  </span>
+                  <span>3. Ready</span>
                 </div>
               </motion.div>
             )}
@@ -429,18 +545,35 @@ export function UploadDocumentDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={upload.isPending}>
-            Cancel
-          </Button>
+          {phase === "processing" ? (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                pollStopRef.current = true;
+                reset();
+                onOpenChange(false);
+              }}
+            >
+              Continue in background
+            </Button>
+          ) : (
+            <Button variant="secondary" onClick={() => onOpenChange(false)} disabled={upload.isPending}>
+              Cancel
+            </Button>
+          )}
           <Button
             variant="gold"
             onClick={handleUpload}
-            disabled={!file || isSuccess}
-            loading={upload.isPending}
+            disabled={!file || isSuccess || phase === "processing"}
+            loading={isBusy}
             className="font-semibold"
           >
             <Upload />
-            {upload.isPending ? "Uploading…" : "Upload PDF"}
+            {phase === "processing"
+              ? "Processing…"
+              : upload.isPending
+                ? "Uploading…"
+                : "Upload PDF"}
           </Button>
         </DialogFooter>
       </DialogContent>

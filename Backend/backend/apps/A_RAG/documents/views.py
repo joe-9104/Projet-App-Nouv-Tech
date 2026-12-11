@@ -1,5 +1,10 @@
 import io
+import logging
+import sys
+import threading
+from django.conf import settings
 from django.core.exceptions import ValidationError
+from django.db import close_old_connections
 from rest_framework import permissions, status, viewsets
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -13,6 +18,20 @@ from .models import ExtractedDocument
 from .rag_indexing import DocumentIndexingService, DocumentSearchService, IndexingError, build_visual_assets
 from .services.pipeline import DocumentProcessingService
 from .validators import validate_pdf_file
+
+
+logger = logging.getLogger(__name__)
+
+
+def _process_document_in_background(document_id):
+    """Run PDF extraction + pgvector indexing asynchronously outside the upload request."""
+    close_old_connections()
+    try:
+        DocumentProcessingService().process_document(document_id)
+    except Exception:
+        logger.exception("Background processing failed for document %s", document_id)
+    finally:
+        close_old_connections()
 
 
 class StandardResultsSetPagination(PageNumberPagination):
@@ -55,6 +74,8 @@ class DocumentUploadView(APIView):
         uploaded_file.seek(0)
         file_content = uploaded_file.read()
 
+        run_sync = getattr(settings, "DOCUMENT_PROCESS_SYNC", False) or ("test" in sys.argv)
+
         document = Document.objects.create(
             original_filename=uploaded_file.name,
             file_data=file_content,
@@ -62,15 +83,22 @@ class DocumentUploadView(APIView):
             owner=request.user
         )
 
-        # Keep the document in PROCESSING until extraction and its pgvector
-        # index have both completed. A failure is recorded as ERROR on the
-        # document while preserving the uploaded PDF for diagnosis/retry.
-        try:
-            DocumentProcessingService().process_document(document.id)
-        except Exception:
-            pass
-
-        document.refresh_from_db()
+        # Return 201 immediately in server mode while extraction + pgvector indexing
+        # run in the background (lifecycle transitions PENDING -> PROCESSING -> READY).
+        if run_sync:
+            try:
+                DocumentProcessingService().process_document(document.id)
+            except Exception:
+                pass
+            document.refresh_from_db()
+        else:
+            worker = threading.Thread(
+                target=_process_document_in_background,
+                args=(document.id,),
+                name=f"doc-process-{document.id}",
+                daemon=True,
+            )
+            worker.start()
 
         response_serializer = DocumentResponseSerializer(document)
         return Response(response_serializer.data, status=status.HTTP_201_CREATED)
