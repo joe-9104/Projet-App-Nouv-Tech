@@ -27,6 +27,7 @@ import { Progress, Switch } from "@/components/ui/controls";
 import { EmptyState, Skeleton } from "@/components/ui/states";
 import { PreviewBadge } from "@/components/preview";
 import { quizzesApi } from "@/features/quizzes/quizzes.api";
+import { emitCompanionEvent } from "@/lib/companion/companion-events";
 import { ApiError } from "@/lib/api/errors";
 import {
   clearActiveSession,
@@ -149,6 +150,10 @@ export function QuizSessionClient() {
       void quizzesApi
         .checkQuestion(session.quiz.id, q.id, optionId)
         .then((res) => {
+          emitCompanionEvent({
+            type: res.is_correct ? "quiz.correct" : "quiz.incorrect",
+            concept: q.concept,
+          });
           setSession((prev) => {
             if (!prev) return prev;
             const updatedQuestions = prev.quiz.questions.map((item) =>
@@ -255,6 +260,13 @@ export function QuizSessionClient() {
 
     try {
       const graded = await quizzesApi.submit(session.quiz.id, session.answers);
+      const roundedScore = Math.round(graded.score);
+      emitCompanionEvent({
+        type: roundedScore >= 100 ? "quiz.perfect_score" : "quiz.completed",
+        scorePercent: roundedScore,
+        correctCount: graded.correct_count,
+        totalQuestions: graded.total_questions,
+      });
       clearActiveSession();
       void qc.invalidateQueries({ queryKey: ["quizzes"] });
       void qc.invalidateQueries({ queryKey: ["learning"] });

@@ -40,7 +40,6 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { PageHeader, Surface } from "@/components/ui/surface";
-import { TabList, Tabs } from "@/components/ui/tabs";
 import { Tooltip } from "@/components/ui/tooltip";
 import { formatDate } from "@/lib/utils";
 
@@ -80,6 +79,9 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
 
   // Proposal moderation state
   const [proposalStatusFilter, setProposalStatusFilter] = useState<string>("pending");
+  const [proposalSearch, setProposalSearch] = useState("");
+  const [proposalSort, setProposalSort] = useState<"newest" | "oldest">("newest");
+  const [proposalPendingReject, setProposalPendingReject] = useState<BackendConceptProposal | null>(null);
   const [selectedTargetConcept, setSelectedTargetConcept] = useState<Record<number, string>>({});
 
   // QuestionConcept inspector state
@@ -211,11 +213,15 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
     onError: (err: Error) => toast.error(err.message || "Could not update concept"),
   });
 
+  const [conceptPendingDelete, setConceptPendingDelete] = useState<BackendConcept | null>(null);
+
   const deleteConceptMutation = useMutation({
-    mutationFn: (id: number) => conceptsApi.deleteConcept(id),
+    mutationFn: ({ id, force }: { id: number; force: boolean }) =>
+      conceptsApi.deleteConcept(id, force),
     onSuccess: () => {
       toast.success("Concept deleted");
       setInspectedConcept(null);
+      setConceptPendingDelete(null);
       invalidateAll();
     },
     onError: (err: Error) => toast.error(err.message || "Could not delete concept"),
@@ -309,7 +315,26 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
   const concepts = conceptsQuery.data?.results ?? [];
   const totalPages = Math.max(1, Math.ceil(totalConceptsCount / pageSize));
   const dropdownConcepts = allConceptsQuery.data?.results ?? concepts;
-  const proposals = proposalsQuery.data?.proposals ?? [];
+  const proposals = useMemo(() => proposalsQuery.data?.proposals ?? [], [proposalsQuery.data?.proposals]);
+  const filteredProposals = useMemo(() => {
+    const q = proposalSearch.trim().toLowerCase();
+    const list = q
+      ? proposals.filter(
+          (p) =>
+            p.candidate_label.toLowerCase().includes(q) ||
+            p.normalized_code.toLowerCase().includes(q) ||
+            (p.question?.text ?? "").toLowerCase().includes(q),
+        )
+      : [...proposals];
+    list.sort((a, b) => {
+      const ta = new Date(a.created_at).getTime();
+      const tb = new Date(b.created_at).getTime();
+      return proposalSort === "newest" ? tb - ta : ta - tb;
+    });
+    return list;
+  }, [proposalSearch, proposalSort, proposals]);
+  const hasProposalFilters =
+    proposalSearch.trim().length > 0 || proposalStatusFilter !== "pending" || proposalSort !== "newest";
   const mappings = mappingsQuery.data?.question_concepts ?? [];
   const rejectedObservations = rejectedQuery.data?.rejected_observations ?? [];
 
@@ -334,22 +359,24 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
       <PageHeader
-        eyebrow="System C · Global Concept Catalog"
+        eyebrow="System C · Pedagogical Intelligence"
         title="Concept Catalog & Moderation"
         description={
           isAdmin
-            ? `Shared global catalog (${totalConceptsCount} concept${totalConceptsCount === 1 ? "" : "s"}). Manage concepts, aliases, proposals, and question-concept links.`
+            ? "Manage the global pedagogical concepts, review AI proposals and maintain accurate question-concept relationships."
             : "Browse the global pedagogical concept catalog."
         }
         actions={
-          <div className="flex items-center gap-2">
-            <Badge tone="gold" className="font-mono text-xs tabular">
-              {totalConceptsCount} total
-            </Badge>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-1.5 font-mono text-xs font-medium tabular text-fg shadow-xs">
+              <BookOpenText className="size-3.5 text-gold-ink" aria-hidden />
+              {totalConceptsCount} {totalConceptsCount === 1 ? "concept" : "concepts"}
+            </span>
             {isAdmin && (
               <Button
                 variant="gold"
                 size="sm"
+                className="font-semibold shadow-xs"
                 onClick={() => {
                   setEditingConcept(null);
                   resetConceptForm();
@@ -366,9 +393,42 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
       />
 
       {isAdmin && (
-        <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as TabKey)}>
-          <TabList variant="pill" value={activeTab} items={tabItems} aria-label="Concept catalog sections" />
-        </Tabs>
+        <div className="overflow-x-auto">
+          <div
+            role="tablist"
+            aria-label="Concept catalog sections"
+            className="inline-flex min-w-full items-center gap-1 rounded-xl border border-line bg-surface p-1.5 shadow-xs sm:min-w-0"
+          >
+            {tabItems.map((tab) => {
+              const isActive = activeTab === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => setActiveTab(tab.value as TabKey)}
+                  className={
+                    isActive
+                      ? "inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition-all"
+                      : "inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-medium text-fg-2 transition-colors hover:bg-canvas hover:text-fg"
+                  }
+                >
+                  <span>{tab.label}</span>
+                  <span
+                    className={
+                      isActive
+                        ? "rounded-full bg-gold/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold tabular text-gold"
+                        : "rounded-full bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] font-medium tabular text-fg-3"
+                    }
+                  >
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* TAB 1: CONCEPT CATALOG (PAGINATED, FILTERED, SORTED) */}
@@ -690,15 +750,16 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
                                     <Tooltip
                                       content={
                                         hasDeps
-                                          ? `Protected: ${c.question_count} question(s) / ${c.observation_count ?? 0} observation(s) linked. Edit aliases instead.`
-                                          : "Delete unused concept"
+                                          ? `Delete concept (${c.question_count} linked question(s), ${c.observation_count ?? 0} observation(s))`
+                                          : "Delete concept"
                                       }
                                     >
                                       <Button
                                         variant="ghost"
                                         size="xs"
-                                        disabled={deleteConceptMutation.isPending || hasDeps}
-                                        onClick={() => deleteConceptMutation.mutate(c.id)}
+                                        disabled={deleteConceptMutation.isPending}
+                                        aria-label={`Delete ${c.nom}`}
+                                        onClick={() => setConceptPendingDelete(c)}
                                       >
                                         <Trash2 className="size-3.5 text-danger" />
                                       </Button>
@@ -825,141 +886,309 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
 
       {/* TAB 2: PROPOSAL MODERATION (ADMIN) */}
       {isAdmin && activeTab === "proposals" && (
-        <Surface className="p-4 sm:p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-xs text-fg-2">
-              Ambiguous proposals must be linked to an existing concept and cannot be auto-created as new concepts.
-            </p>
-            <Select value={proposalStatusFilter} onValueChange={setProposalStatusFilter}>
-              <SelectTrigger className="h-8 w-[160px] text-xs">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="approved">Approved</SelectItem>
-                <SelectItem value="rejected">Rejected</SelectItem>
-                <SelectItem value="all">All statuses</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+        <div className="space-y-4">
+          {/* Moderation Toolbar */}
+          <Surface className="p-4">
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                <div className="w-full sm:w-64">
+                  <Input
+                    type="search"
+                    value={proposalSearch}
+                    onChange={(e) => setProposalSearch(e.target.value)}
+                    placeholder="Search concept or question…"
+                    leading={<Search />}
+                    aria-label="Search proposals"
+                    className="h-9 text-xs"
+                  />
+                </div>
+                <Select value={proposalStatusFilter} onValueChange={setProposalStatusFilter}>
+                  <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Filter proposal status">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="approved">Approved</SelectItem>
+                    <SelectItem value="rejected">Rejected</SelectItem>
+                    <SelectItem value="all">All statuses</SelectItem>
+                  </SelectContent>
+                </Select>
+                <Select
+                  value={proposalSort}
+                  onValueChange={(v) => setProposalSort(v as "newest" | "oldest")}
+                >
+                  <SelectTrigger className="h-9 w-[150px] text-xs" aria-label="Sort proposals">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="newest">Newest first</SelectItem>
+                    <SelectItem value="oldest">Oldest first</SelectItem>
+                  </SelectContent>
+                </Select>
+                {hasProposalFilters && (
+                  <Button
+                    variant="ghost"
+                    size="xs"
+                    onClick={() => {
+                      setProposalSearch("");
+                      setProposalStatusFilter("pending");
+                      setProposalSort("newest");
+                    }}
+                  >
+                    <X className="size-3.5" aria-hidden />
+                    Clear filters
+                  </Button>
+                )}
+              </div>
 
+              <p className="text-xs text-fg-3">
+                Showing <strong className="font-mono text-fg">{filteredProposals.length}</strong>{" "}
+                {filteredProposals.length === 1 ? "proposal" : "proposals"}
+              </p>
+            </div>
+
+            <p className="mt-2.5 border-t border-line-subtle pt-2.5 text-[11.5px] text-fg-3">
+              Ambiguous proposals must be linked to an existing canonical concept and cannot be auto-created as new concepts.
+            </p>
+          </Surface>
+
+          {/* Proposals List — Individual Spacious Review Cards */}
           {proposalsQuery.isLoading ? (
-            <Skeleton className="h-48 rounded-xl" />
+            <div className="space-y-4">
+              {[0, 1, 2].map((i) => (
+                <Skeleton key={i} className="h-44 w-full rounded-xl" />
+              ))}
+            </div>
           ) : proposalsQuery.isError ? (
-            <ErrorState
-              title="Could not load concept proposals"
-              description="Admin permissions required."
-              onRetry={() => {
-                void proposalsQuery.refetch();
-              }}
-            />
-          ) : proposals.length === 0 ? (
-            <EmptyState
-              icon={ShieldCheck}
-              title="No proposals in this view"
-              description="All concept proposals matching this filter have been resolved."
-            />
+            <Surface className="p-6">
+              <ErrorState
+                title="Could not load concept proposals"
+                description="Admin permissions required."
+                onRetry={() => {
+                  void proposalsQuery.refetch();
+                }}
+              />
+            </Surface>
+          ) : filteredProposals.length === 0 ? (
+            <Surface className="p-8">
+              <EmptyState
+                icon={ShieldCheck}
+                title="No proposals match this view"
+                description="All concept proposals matching your current filters have been resolved."
+              />
+            </Surface>
           ) : (
-            <div className="divide-y divide-line-subtle">
-              {proposals.map((p: BackendConceptProposal) => {
+            <div className="space-y-4">
+              {filteredProposals.map((p: BackendConceptProposal) => {
                 const chosenConceptId = selectedTargetConcept[p.id] ?? "";
                 const isAmbiguous = p.reason_type === "ambiguous";
+                const isBusy =
+                  approveExistingMutation.isPending ||
+                  createFromProposalMutation.isPending ||
+                  rejectProposalMutation.isPending;
+
                 return (
-                  <div key={p.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-sm font-semibold text-fg">{p.candidate_label}</span>
-                        <Badge tone="neutral" className="font-mono text-[11px]">
-                          {p.normalized_code}
-                        </Badge>
-                        <Badge tone={isAmbiguous ? "warning" : "info"}>{p.reason_type}</Badge>
-                        <Badge tone={p.status === "pending" ? "gold" : p.status === "approved" ? "success" : "danger"}>
-                          {p.status}
-                        </Badge>
+                  <Surface
+                    key={p.id}
+                    className="space-y-4 p-5 transition-[border-color,box-shadow] duration-150 hover:border-gold-line/75 hover:shadow-sm sm:p-6"
+                  >
+                    {/* TOP ROW: Concept Name, Status Badges, Submission Date */}
+                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+                      <div className="space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="text-[16px] font-semibold tracking-tight text-fg">
+                            {p.candidate_label}
+                          </h3>
+                          <Badge
+                            tone={
+                              p.status === "pending"
+                                ? "warning"
+                                : p.status === "approved"
+                                  ? "success"
+                                  : "danger"
+                            }
+                            className="capitalize"
+                          >
+                            {p.status}
+                          </Badge>
+                          <Badge tone={isAmbiguous ? "warning" : "info"} className="capitalize">
+                            {p.reason_type}
+                          </Badge>
+                        </div>
+                        <p className="font-mono text-[11px] text-fg-3">
+                          Normalized code: <span className="text-fg-2">{p.normalized_code}</span>
+                        </p>
                       </div>
-                      <span className="text-xs text-fg-3">{formatDate(p.created_at)}</span>
+
+                      <span className="shrink-0 font-mono text-xs tabular text-fg-3">
+                        {formatDate(p.created_at)}
+                      </span>
                     </div>
 
-                    <p className="rounded-lg border border-line-subtle bg-canvas/60 px-3 py-2 text-xs text-fg-2">
-                      <strong className="text-fg">Question #{p.question.id}: </strong>
-                      {p.question.text}
-                    </p>
+                    {/* SECOND ROW: Highlighted, Readable Question Block */}
+                    <div className="rounded-xl border border-line-subtle bg-canvas/75 px-4 py-3.5">
+                      <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.1em] text-fg-3">
+                        Question #{p.question.id}
+                      </p>
+                      <p className="mt-1.5 text-[14px] leading-6 text-fg">
+                        &ldquo;{p.question.text}&rdquo;
+                      </p>
+                    </div>
 
+                    {/* THIRD ROW: Suggested Candidate Concepts (clickable to pre-select) */}
                     {p.ambiguous_candidates.length > 0 && (
-                      <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                        <span className="text-fg-3">Candidates:</span>
-                        {p.ambiguous_candidates.map((code) => (
-                          <Badge key={code} tone="neutral" className="font-mono text-[11px]">
-                            {code}
-                          </Badge>
-                        ))}
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-medium text-fg-3">Suggested candidates:</span>
+                        {p.ambiguous_candidates.map((code) => {
+                          const matched = dropdownConcepts.find((c) => c.code === code);
+                          const isSelected = matched && chosenConceptId === String(matched.id);
+                          return (
+                            <button
+                              key={code}
+                              type="button"
+                              disabled={!matched || p.status !== "pending"}
+                              onClick={() => {
+                                if (matched) {
+                                  setSelectedTargetConcept((prev) => ({
+                                    ...prev,
+                                    [p.id]: String(matched.id),
+                                  }));
+                                }
+                              }}
+                              className={
+                                isSelected
+                                  ? "inline-flex items-center gap-1.5 rounded-full border border-gold-line bg-gold-tint px-3 py-1 text-xs font-medium text-gold-ink shadow-xs transition-colors"
+                                  : "inline-flex items-center gap-1.5 rounded-full border border-line bg-canvas px-3 py-1 text-xs font-medium text-fg-2 transition-colors hover:border-gold-line hover:bg-gold-tint/40 hover:text-fg disabled:cursor-default disabled:hover:border-line disabled:hover:bg-canvas"
+                              }
+                            >
+                              <span>{matched ? matched.nom : code}</span>
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
 
-                    {p.status === "pending" && (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <Select
-                          value={chosenConceptId}
-                          onValueChange={(val) =>
-                            setSelectedTargetConcept((prev) => ({ ...prev, [p.id]: val }))
-                          }
-                        >
-                          <SelectTrigger className="h-8 w-[240px] text-xs">
-                            <SelectValue placeholder="Select existing concept..." />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {dropdownConcepts.map((c) => (
-                              <SelectItem key={c.id} value={String(c.id)}>
-                                {c.nom} ({c.code})
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                    {/* FOURTH ROW: Moderation Actions */}
+                    {p.status === "pending" && (() => {
+                      const firstCandidate =
+                        p.candidate_concepts?.[0] ??
+                        dropdownConcepts.find((c) => c.code === p.ambiguous_candidates[0]) ??
+                        null;
+                      const effectiveTargetId = chosenConceptId
+                        ? Number(chosenConceptId)
+                        : firstCandidate?.id ?? null;
+                      const canApprove = !isAmbiguous || effectiveTargetId !== null;
 
-                        <Button
-                          variant="secondary"
-                          size="xs"
-                          disabled={!chosenConceptId || approveExistingMutation.isPending}
-                          onClick={() =>
-                            approveExistingMutation.mutate({
-                              id: p.id,
-                              conceptId: Number(chosenConceptId),
-                            })
-                          }
-                        >
-                          <Link2 className="size-3.5" />
-                          Link Existing
-                        </Button>
+                      const handleSmartApprove = () => {
+                        if (chosenConceptId) {
+                          approveExistingMutation.mutate({
+                            id: p.id,
+                            conceptId: Number(chosenConceptId),
+                          });
+                        } else if (isAmbiguous && effectiveTargetId !== null) {
+                          approveExistingMutation.mutate({
+                            id: p.id,
+                            conceptId: effectiveTargetId,
+                          });
+                        } else if (!isAmbiguous) {
+                          createFromProposalMutation.mutate(p.id);
+                        }
+                      };
 
-                        {!isAmbiguous && (
+                      return (
+                        <div className="flex flex-col gap-3 border-t border-line-subtle pt-4 sm:flex-row sm:items-center sm:justify-between">
+                          <div className="flex flex-1 flex-wrap items-center gap-2.5">
+                            <Select
+                              value={chosenConceptId}
+                              onValueChange={(val) =>
+                                setSelectedTargetConcept((prev) => ({ ...prev, [p.id]: val }))
+                              }
+                            >
+                              <SelectTrigger
+                                className={
+                                  chosenConceptId
+                                    ? "h-9 w-full border-gold-line bg-gold-tint/20 text-xs font-medium sm:w-[280px]"
+                                    : "h-9 w-full text-xs sm:w-[280px]"
+                                }
+                                aria-label={`Select existing concept for ${p.candidate_label}`}
+                              >
+                                <SelectValue
+                                  placeholder={
+                                    firstCandidate
+                                      ? `Suggested: ${firstCandidate.nom}`
+                                      : "Select existing concept to link…"
+                                  }
+                                />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {dropdownConcepts.map((c) => (
+                                  <SelectItem key={c.id} value={String(c.id)}>
+                                    {c.nom} ({c.code})
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+
+                            <Button
+                              variant="gold"
+                              size="sm"
+                              disabled={!canApprove || isBusy}
+                              loading={
+                                approveExistingMutation.isPending ||
+                                createFromProposalMutation.isPending
+                              }
+                              title={
+                                chosenConceptId
+                                  ? "Approve & link to the selected concept"
+                                  : isAmbiguous && firstCandidate
+                                    ? `Approve & link to suggested candidate "${firstCandidate.nom}"`
+                                    : !isAmbiguous
+                                      ? "Approve & create this new concept in the catalog"
+                                      : "Select an existing concept first"
+                              }
+                              onClick={handleSmartApprove}
+                            >
+                              <Check className="size-3.5" aria-hidden />
+                              Approve
+                            </Button>
+
+                            {chosenConceptId && (
+                              <Button
+                                variant="secondary"
+                                size="sm"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  approveExistingMutation.mutate({
+                                    id: p.id,
+                                    conceptId: Number(chosenConceptId),
+                                  })
+                                }
+                              >
+                                <Link2 className="size-3.5" aria-hidden />
+                                Link Existing
+                              </Button>
+                            )}
+                          </div>
+
                           <Button
-                            variant="gold"
-                            size="xs"
-                            disabled={createFromProposalMutation.isPending}
-                            onClick={() => createFromProposalMutation.mutate(p.id)}
+                            variant="ghost"
+                            size="sm"
+                            disabled={isBusy}
+                            onClick={() => setProposalPendingReject(p)}
+                            className="shrink-0 text-danger-ink hover:bg-danger-bg/65 hover:text-danger-ink"
                           >
-                            <Check className="size-3.5" />
-                            Create Concept & Approve
+                            <X className="size-3.5" aria-hidden />
+                            Reject
                           </Button>
-                        )}
-
-                        <Button
-                          variant="ghost"
-                          size="xs"
-                          disabled={rejectProposalMutation.isPending}
-                          onClick={() => rejectProposalMutation.mutate(p.id)}
-                        >
-                          <X className="size-3.5" />
-                          Reject
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+                        </div>
+                      );
+                    })()}
+                  </Surface>
                 );
               })}
             </div>
           )}
-        </Surface>
+        </div>
       )}
 
       {/* TAB 3: QUESTION-CONCEPT INSPECTOR (ADMIN) */}
@@ -1153,6 +1382,123 @@ export function ConceptsAdminView({ initialTab = "catalog" }: { initialTab?: Tab
           )}
         </Surface>
       )}
+      {/* Confirm Proposal Rejection Dialog */}
+      <Dialog
+        open={proposalPendingReject !== null}
+        onOpenChange={(open) => {
+          if (!open && !rejectProposalMutation.isPending) setProposalPendingReject(null);
+        }}
+      >
+        <DialogContent
+          title={`Reject "${proposalPendingReject?.candidate_label ?? ""}"?`}
+          description="This proposal will be marked as rejected and will not be added to the concept catalog."
+        >
+          {proposalPendingReject && (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-lg border border-line bg-canvas/70 p-3.5 text-xs">
+                <p className="font-mono text-[10px] uppercase tracking-wider text-fg-3">
+                  Question #{proposalPendingReject.question.id}
+                </p>
+                <p className="mt-1 leading-5 text-fg">
+                  &ldquo;{proposalPendingReject.question.text}&rdquo;
+                </p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={rejectProposalMutation.isPending}
+                  onClick={() => setProposalPendingReject(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={rejectProposalMutation.isPending}
+                  onClick={() => {
+                    rejectProposalMutation.mutate(proposalPendingReject.id, {
+                      onSuccess: () => setProposalPendingReject(null),
+                    });
+                  }}
+                >
+                  <X className="size-3.5" aria-hidden />
+                  Reject Proposal
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Confirm Concept Deletion Dialog */}
+      <Dialog
+        open={conceptPendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleteConceptMutation.isPending) setConceptPendingDelete(null);
+        }}
+      >
+        <DialogContent
+          title={`Delete "${conceptPendingDelete?.nom ?? ""}"?`}
+          description="This permanently removes the concept from the global catalog."
+        >
+          {conceptPendingDelete && (
+            <div className="mt-4 space-y-4">
+              <div className="rounded-lg border border-line bg-canvas/60 p-3.5 text-xs">
+                <p className="font-mono text-[11px] text-fg-3">Code: {conceptPendingDelete.code}</p>
+                <p className="mt-1 text-fg-2">
+                  Linked questions:{" "}
+                  <strong className="font-mono text-fg">{conceptPendingDelete.question_count}</strong>
+                  {" · "}
+                  Observations:{" "}
+                  <strong className="font-mono text-fg">
+                    {conceptPendingDelete.observation_count ?? 0}
+                  </strong>
+                </p>
+              </div>
+
+              {(conceptPendingDelete.question_count > 0 ||
+                (conceptPendingDelete.observation_count ?? 0) > 0) && (
+                <div className="flex items-start gap-2.5 rounded-lg border border-danger/30 bg-danger-bg/60 p-3 text-xs text-danger-ink">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                  <p>
+                    This concept has linked quiz questions or student observations. Confirming will
+                    also remove those linked mappings and observations.
+                  </p>
+                </div>
+              )}
+
+              <div className="flex justify-end gap-2 pt-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={deleteConceptMutation.isPending}
+                  onClick={() => setConceptPendingDelete(null)}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  size="sm"
+                  loading={deleteConceptMutation.isPending}
+                  onClick={() => {
+                    const hasDeps =
+                      conceptPendingDelete.question_count > 0 ||
+                      (conceptPendingDelete.observation_count ?? 0) > 0;
+                    deleteConceptMutation.mutate({
+                      id: conceptPendingDelete.id,
+                      force: hasDeps,
+                    });
+                  }}
+                >
+                  <Trash2 className="size-3.5" aria-hidden />
+                  Delete Concept
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

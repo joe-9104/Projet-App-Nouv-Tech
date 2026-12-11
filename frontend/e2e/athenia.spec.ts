@@ -169,6 +169,14 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ recommendations: [] }) });
     });
 
+    await page.route("**/api/learning/observations/**", async (route) => {
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ observations: [] }) });
+    });
+
+    await page.route("**/api/gamification/summary/", async (route) => {
+      await route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ detail: "Not found" }) });
+    });
+
     await page.route("**/api/quizzes/history/", async (route) => {
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify([]) });
     });
@@ -284,6 +292,7 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
   });
 
   test("Document deletion confirmation dialog shows unavailable backend boundary cleanly", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 850 });
     await page.goto("/documents");
     await page.getByRole("button", { name: /Actions for Lecture_08_Backpropagation_and_Gradient_Flow\.pdf/i }).click();
     await page.getByRole("menuitem", { name: /Delete document/i }).click();
@@ -549,6 +558,142 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     await expect(page.locator(".athenia-tour-popover")).toBeVisible();
     await expect(page.locator(".athenia-tour-popover")).toContainText("Upload Course PDFs");
     await page.locator(".athenia-tour-skip-btn").click();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Floating Athena companion opens panel, toggles settings & rest, persists close/reopen across routes, and handles mobile cleanly", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.setViewportSize({ width: 1280, height: 850 });
+
+    await page.goto("/documents");
+    // 1. Floating companion button is visible at bottom-right
+    const trigger = page.getByRole("button", { name: /Open Athena learning companion/i });
+    await expect(trigger).toBeVisible();
+
+    // 2. Click mascot -> compact panel opens with Level, XP, Streak, Next suggestion, and link to /gamification
+    await trigger.click();
+    const panel = page.getByRole("dialog", { name: /Athena learning companion/i });
+    await expect(panel).toBeVisible();
+    await expect(panel.getByText(/Level 1/i)).toBeVisible();
+    await expect(panel.getByRole("link", { name: /Open Companion & Rewards/i })).toBeVisible();
+
+    // 3. Toggle Settings -> Rest mode updates emotion
+    await panel.getByRole("button", { name: /Companion settings/i }).click();
+    await expect(panel.getByText(/Preferences/i)).toBeVisible();
+    await panel.getByRole("button", { name: /Rest mode/i }).click();
+    await expect(panel.getByRole("button", { name: /Wake Athena/i })).toBeVisible();
+    await panel.getByRole("button", { name: /Close companion panel/i }).click();
+
+    // 4. Close (X) minimizes to discreet reopen chip and persists across route navigation
+    await page.getByRole("button", { name: /Close Athena companion/i }).click();
+    const reopen = page.getByRole("button", { name: /Reopen Athena companion/i });
+    await expect(reopen).toBeVisible();
+
+    await page.goto("/courses");
+    await expect(reopen).toBeVisible();
+
+    // 5. Reopen restores floating owl
+    await reopen.click();
+    await expect(trigger).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Global Study Music Player plays soundscapes & saved YouTube links in background without video clutter across routes", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+
+    // Stub YouTube oEmbed & IFrame API for deterministic offline sandbox testing
+    await page.route("https://www.youtube.com/oembed*", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          title: "Lofi Study Mix",
+          author_name: "Focus Radio",
+        }),
+      });
+    });
+    await page.route("https://www.youtube.com/iframe_api", async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: "application/javascript",
+        body: `
+          window.YT = {
+            Player: function(el, opts) {
+              this.playVideo = () => opts.events?.onStateChange?.({ data: 1, target: this });
+              this.pauseVideo = () => opts.events?.onStateChange?.({ data: 2, target: this });
+              this.setVolume = () => {};
+              this.mute = () => {};
+              this.unMute = () => {};
+              this.loadVideoById = () => opts.events?.onStateChange?.({ data: 1, target: this });
+              this.getVideoData = () => ({ title: "", author: "" });
+              this.destroy = () => {};
+              setTimeout(() => opts.events?.onReady?.({ target: this }), 10);
+            }
+          };
+          if (typeof window.onYouTubeIframeAPIReady === "function") window.onYouTubeIframeAPIReady();
+        `,
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await page.goto("/documents");
+
+    // 1. Open Music Player from top-left header trigger
+    const trigger = page.getByTestId("music-player-trigger");
+    await expect(trigger).toBeVisible();
+    await trigger.click();
+
+    const panel = page.getByTestId("music-player-panel");
+    await expect(panel).toBeVisible();
+
+    // 2. Click a built-in soundscape -> starts playing immediately
+    await page.getByTestId("music-track-lofi-chill").click();
+    await expect(page.getByTestId("music-current-title")).toContainText("Lo-Fi Study");
+    await expect(page.getByTestId("music-playing-indicator")).toBeVisible();
+
+    // 3. Switch to YouTube Links tab -> reject invalid link, then save valid link
+    await page.getByTestId("music-tab-links").click();
+    const ytInput = page.getByTestId("youtube-link-input");
+    const ytSubmit = page.getByTestId("youtube-link-submit");
+
+    await ytInput.fill("https://vimeo.com/123456");
+    await ytSubmit.click();
+    await expect(page.getByTestId("youtube-link-error")).toContainText(/youtube\.com/i);
+
+    await ytInput.fill("https://www.youtube.com/watch?v=jfKfPfyJRdk");
+    await ytSubmit.click();
+    await expect(page.getByTestId("saved-link-jfKfPfyJRdk")).toBeVisible();
+    await expect(page.getByTestId("music-current-title")).toContainText("Lofi Study Mix");
+    await expect(page.getByTestId("music-playing-indicator")).toBeVisible();
+    // Ensure NO video iframe is rendered inside the compact panel itself
+    await expect(panel.locator("iframe")).toHaveCount(0);
+
+    // 4. Close panel -> hides UI while YouTube audio keeps playing in background
+    await page.getByTestId("music-close-button").click();
+    await expect(page.getByTestId("music-player-panel")).toHaveCount(0);
+    await expect(page.getByTestId("music-playing-indicator")).toBeVisible();
+
+    // 5. Navigate to another route -> background audio persists and saved link stays persisted
+    await page.locator('[data-tour="my-courses"]').click();
+    await expect(page).toHaveURL(/\/courses/);
+    await expect(page.getByTestId("music-playing-indicator")).toBeVisible();
+
+    // 6. Reopen on mobile -> zero overflow, saved link still there, delete & pause work cleanly
+    await page.setViewportSize({ width: 390, height: 844 });
+    await trigger.click();
+    await expect(panel).toBeVisible();
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+
+    await page.getByTestId("delete-link-jfKfPfyJRdk").click();
+    await expect(page.getByTestId("saved-link-jfKfPfyJRdk")).toHaveCount(0);
+    await expect(page.getByTestId("music-playing-indicator")).toHaveCount(0);
 
     expect(errors).toEqual([]);
   });

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { analyticsApi } from "@/features/analytics/analytics.api";
+import { useDocuments } from "@/features/documents/use-documents";
+import { quizzesApi } from "@/features/quizzes/quizzes.api";
 import { recommendationsApi, type BackendRecommendation } from "@/features/recommendations/recommendations.api";
 import { masteryState, MIN_OBSERVATIONS } from "@/lib/mastery";
 import type { MasteryGapTarget } from "@/mocks/learning-extra";
@@ -108,6 +110,8 @@ export interface StudyPlanItem {
   courseTitle: string;
   conceptId: string | null;
   conceptName: string | null;
+  /** Resolved ready PDF document ID so "Start Session" opens the student's actual course in Workspace. */
+  documentId: string | null;
   title: string;
   reason: string;
   objective: string;
@@ -233,6 +237,15 @@ export function useStudyPlan() {
   const profileQuery = useQuery({
     queryKey: ["learning", "profile"],
     queryFn: analyticsApi.profile,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const docsQuery = useDocuments();
+
+  const quizHistoryQuery = useQuery({
+    queryKey: ["quizzes", "history"],
+    queryFn: quizzesApi.history,
     staleTime: 30_000,
     retry: false,
   });
@@ -363,6 +376,16 @@ export function useStudyPlan() {
     }
     const courses: Course[] = [];
 
+    const readyDocs = (docsQuery.data?.results ?? []).filter(
+      (d) => String(d.status).toLowerCase() === "ready",
+    );
+    const readyDocIds = new Set(readyDocs.map((d) => d.id));
+    const latestQuizDocId =
+      (quizHistoryQuery.data ?? []).find(
+        (h) => h.document_id && readyDocIds.has(h.document_id),
+      )?.document_id ?? null;
+    const defaultReadyDocId = latestQuizDocId ?? readyDocs[0]?.id ?? null;
+
     const systemItems: StudyPlanItem[] = backendRecs.map((rec, idx) => {
       const id = rec.concept_code ? `rec-${rec.concept_code}-${rec.action}` : `rec-global-${idx}`;
       const completedAt = persisted.completedAtById[id] ?? null;
@@ -381,6 +404,7 @@ export function useStudyPlan() {
         courseTitle: label,
         conceptId: rec.concept_code,
         conceptName: rec.concept_code ? label : null,
+        documentId: defaultReadyDocId,
         title: buildEnglishTitle(rec, label),
         reason: buildEnglishReason(rec, masteryPct, obsCount),
         objective:
@@ -415,6 +439,7 @@ export function useStudyPlan() {
         courseTitle: b.courseId,
         conceptId: null,
         conceptName: null,
+        documentId: defaultReadyDocId,
         title: b.title,
         reason: `Scheduled by you for ${b.daySlot} · Saved on this device.`,
         objective: b.objective,
@@ -483,7 +508,7 @@ export function useStudyPlan() {
       gapTargets,
       completedThisWeek,
     };
-  }, [query.data, query.isLoading, query.isError, profileQuery.data, persisted, hydrated]);
+  }, [query.data, query.isLoading, query.isError, profileQuery.data, docsQuery.data, quizHistoryQuery.data, persisted, hydrated]);
 
   return {
     ...computed,

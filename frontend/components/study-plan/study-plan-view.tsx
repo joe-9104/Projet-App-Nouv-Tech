@@ -33,6 +33,7 @@ import {
   type AddCustomBlockInput,
   type StudyPlanItem,
 } from "@/features/recommendations/use-study-plan";
+import { emitCompanionEvent } from "@/lib/companion/companion-events";
 import { pluralize } from "@/lib/utils";
 
 type StatusFilter = "upcoming" | "completed" | "all";
@@ -110,6 +111,9 @@ export function StudyPlanView({
     const target = plan.items.find((i) => i.id === id);
     plan.toggleComplete(id);
     if (target) {
+      if (!target.completed) {
+        emitCompanionEvent({ type: "study.session.completed" });
+      }
       toast.success(
         target.completed
           ? `Moved "${target.title}" back to upcoming`

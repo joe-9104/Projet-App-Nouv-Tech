@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   ArrowLeft,
   BookMarked,
@@ -86,8 +86,10 @@ function useIsDesktop() {
 
 export function StudyWorkspaceShell({ documentId }: { documentId: string }) {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const isDemo = isDemoDocument(documentId);
   const isDesktop = useIsDesktop();
+  const autoStartTriggeredRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (isDemo) {
@@ -114,6 +116,49 @@ export function StudyWorkspaceShell({ documentId }: { documentId: string }) {
   const documentTitle = isDemo
     ? DEMO_DOCUMENT_META.title
     : realDoc?.original_filename ?? "Loading document…";
+
+  // Automatically launch a targeted review prompt when opened from Study Plan "Start Session"
+  const reviewConcept = searchParams.get("concept")?.trim() ?? "";
+  const reviewMastery = searchParams.get("mastery")?.trim() ?? "";
+  const shouldAutoStart = searchParams.get("autostart") === "1";
+
+  useEffect(() => {
+    if (isDemo || !shouldAutoStart || !reviewConcept || !realDoc) return;
+    if (String(realDoc.status).toLowerCase() !== "ready") return;
+
+    const triggerKey = `${documentId}::${reviewConcept}`;
+    if (autoStartTriggeredRef.current === triggerKey) return;
+    autoStartTriggeredRef.current = triggerKey;
+
+    const masteryNote = reviewMastery
+      ? ` (my current estimated mastery is ${reviewMastery}%)`
+      : "";
+
+    const prompt = `Help me review the concept "${reviewConcept}" from this course${masteryNote}. Explain the core definition clearly, highlight common mistakes to avoid, and give a concrete example from the document.`;
+
+    queueMicrotask(() => {
+      setMobileTab("tutor");
+      setPendingAction({
+        token: Date.now(),
+        kind: "explain",
+        text: reviewConcept,
+        pageNumber: 1,
+        customPrompt: prompt,
+        retrievalQuery: reviewConcept,
+        withoutPageScope: true,
+      });
+      toast.info(`Targeted review started · ${reviewConcept}`, {
+        description: "Athenia AI is preparing a grounded explanation from your course PDF.",
+      });
+    });
+
+    // Clean autostart from the URL so refreshing later doesn't re-send the prompt
+    if (typeof window !== "undefined") {
+      const nextUrl = new URL(window.location.href);
+      nextUrl.searchParams.delete("autostart");
+      window.history.replaceState({}, "", nextUrl.pathname + nextUrl.search);
+    }
+  }, [documentId, isDemo, realDoc, reviewConcept, reviewMastery, shouldAutoStart]);
 
   const handlePageChange = useCallback((page: number, total: number) => {
     setCurrentPage(page);

@@ -191,7 +191,8 @@ class ConceptDetailView(APIView):
         concept = self._get_object(pk)
         q_count = concept.question_links.count()
         obs_count = concept.learning_observations.count()
-        if q_count > 0 or obs_count > 0:
+        force = (request.query_params.get("force") or "").strip().lower() in ("1", "true", "yes")
+        if (q_count > 0 or obs_count > 0) and not force:
             return Response(
                 {
                     "detail": (
@@ -205,8 +206,11 @@ class ConceptDetailView(APIView):
                 status=status.HTTP_409_CONFLICT,
             )
         code = concept.code
+        if force:
+            concept.learning_observations.all().delete()
+            concept.question_links.all().delete()
         concept.delete()
-        logger.info("[ADMIN:%s] Concept supprimé: code=%s id=%s", request.user.email, code, pk)
+        logger.info("[ADMIN:%s] Concept supprimé (force=%s): code=%s id=%s", request.user.email, force, code, pk)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 

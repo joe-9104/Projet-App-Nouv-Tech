@@ -14,6 +14,9 @@ import { CommandPalette } from "./command-palette";
 import { NotificationsMenu } from "./notifications-menu";
 import { GuidedTourButton } from "@/components/guided-tour/GuidedTourButton";
 import { GuidedTourProvider } from "@/components/guided-tour/GuidedTourProvider";
+import { CompanionProvider } from "@/components/companion/CompanionProvider";
+import { MusicProvider } from "@/components/music/MusicProvider";
+import { MusicButton } from "@/components/music/MusicButton";
 import { PAGE_TITLES } from "@/config/navigation";
 import { LogoMark } from "@/components/brand";
 import { displayName, useAuth } from "@/features/auth/auth-provider";
@@ -65,6 +68,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <TooltipProvider>
       <GuidedTourProvider>
+      <CompanionProvider>
+      <MusicProvider>
       <div className="flex h-dvh overflow-hidden bg-canvas">
         <a
           href="#main"
@@ -95,6 +100,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Menu />
             </Button>
             <LogoMark className="size-6 lg:hidden" />
+            <MusicButton />
             <nav aria-label="Breadcrumb" className="hidden min-w-0 items-center gap-2 text-[13px] sm:flex">
               <span className="text-fg-3">Athenia</span>
               <span className="text-fg-3">/</span>
@@ -135,6 +141,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </div>
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      </MusicProvider>
+      </CompanionProvider>
       </GuidedTourProvider>
     </TooltipProvider>
   );

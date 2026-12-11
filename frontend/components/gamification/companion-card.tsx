@@ -15,7 +15,8 @@ import {
   Target,
   Zap,
 } from "lucide-react";
-import { CompanionArtwork } from "@/components/gamification/companion-artwork";
+import { CompanionCharacter } from "@/components/companion/CompanionCharacter";
+import type { CompanionEmotion } from "@/lib/companion/companion-config";
 import { PreviewBadge } from "@/components/preview";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,14 @@ import type {
   CompanionState,
   UserXpState,
 } from "@/types/gamification";
+
+const MOOD_TO_EMOTION: Record<CompanionMood, CompanionEmotion> = {
+  focused: "thinking",
+  energized: "happy",
+  resting: "sleeping",
+  celebrating: "celebrating",
+  curious: "idle",
+};
 
 const MOOD_META: Record<CompanionMood, { label: string; tone: "gold" | "info" | "neutral" | "success" }> = {
   focused: { label: "Focused", tone: "info" },
@@ -118,11 +127,11 @@ export function CompanionCard({
           </div>
 
           <div className="my-5 flex flex-col items-center">
-            <CompanionArtwork
+            <CompanionCharacter
+              emotion={MOOD_TO_EMOTION[companion.mood]}
               level={displayedLevel}
-              mood={companion.mood}
               size="lg"
-              reactionKey={lastReaction?.id ?? 0}
+              reactionNonce={lastReaction?.id ?? 0}
             />
 
             <div className="mt-3 text-center">

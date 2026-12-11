@@ -34,6 +34,12 @@ export interface PendingTutorAction {
   text: string;
   pageNumber: number;
   token: number;
+  /** Optional custom prompt for automated targeted review sessions */
+  customPrompt?: string;
+  /** Optional custom retrieval query for RAG search */
+  retrievalQuery?: string;
+  /** When true, searches across the entire PDF rather than locking to a single page */
+  withoutPageScope?: boolean;
 }
 
 interface AiTutorPanelProps {
@@ -114,6 +120,18 @@ export function AiTutorPanel({
     if (!pendingAction || consumedTokenRef.current === pendingAction.token) return;
     consumedTokenRef.current = pendingAction.token;
     onConsumePendingAction();
+
+    if (pendingAction.customPrompt) {
+      void submitQuery({
+        prompt: pendingAction.customPrompt,
+        retrievalQuery: pendingAction.retrievalQuery ?? pendingAction.text,
+        actionKind: pendingAction.kind,
+        scopedPage: pendingAction.withoutPageScope ? null : pendingAction.pageNumber,
+        quotedPassage: null,
+      });
+      onClearQuote();
+      return;
+    }
 
     const quote = { text: pendingAction.text, pageNumber: pendingAction.pageNumber };
     if (pendingAction.kind === "ask") {

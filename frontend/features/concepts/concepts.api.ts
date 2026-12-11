@@ -103,7 +103,8 @@ export const conceptsApi = {
     input: Partial<{ code: string; nom: string; description: string; aliases: string[] }>,
   ) => api.patch<BackendConcept>(`/learning/concepts/${id}/`, input),
 
-  deleteConcept: (id: number) => api.delete<void>(`/learning/concepts/${id}/`),
+  deleteConcept: (id: number, force = false) =>
+    api.delete<void>(force ? `/learning/concepts/${id}/?force=true` : `/learning/concepts/${id}/`),
 
   listProposals: (status?: string) =>
     api.get<{ proposals: BackendConceptProposal[] }>(

@@ -66,11 +66,23 @@ function getActionMeta(item: StudyPlanItem): {
       icon: Target,
     };
   }
+  if (!item.documentId) {
+    return {
+      label: "Start Session",
+      href: "/workspace",
+      icon: BookOpen,
+    };
+  }
+
+  const params = new URLSearchParams();
+  const conceptLabel = item.conceptName ?? item.title;
+  if (conceptLabel) params.set("concept", conceptLabel);
+  if (item.currentMastery !== null) params.set("mastery", String(item.currentMastery));
+  params.set("autostart", "1");
+
   return {
     label: "Start Session",
-    href: item.conceptId
-      ? `/workspace/demo-cs229?concept=${encodeURIComponent(item.conceptId)}`
-      : "/workspace/demo-cs229",
+    href: `/workspace/${encodeURIComponent(item.documentId)}?${params.toString()}`,
     icon: BookOpen,
   };
 }
