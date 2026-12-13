@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowRight, BookOpen, FileText, Sparkles, Upload } from "lucide-react";
+import { ArrowRight, BookOpen, FileText, Sparkles, Timer, Upload } from "lucide-react";
 import { displayName, useAuth } from "@/features/auth/auth-provider";
 import { useDocuments } from "@/features/documents/use-documents";
 import { useLearnerModel } from "@/features/analytics/use-learner-model";
@@ -54,6 +54,12 @@ export function StudentDashboard() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
+          <Button asChild variant="secondary" data-testid="dashboard-enter-focus">
+            <Link href="/focus">
+              <Timer className="text-gold-ink" />
+              Enter Focus Mode
+            </Link>
+          </Button>
           <Button variant="secondary" onClick={() => setUploadOpen(true)}>
             <Upload />
             Upload PDF

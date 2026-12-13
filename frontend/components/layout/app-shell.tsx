@@ -65,11 +65,16 @@ export function AppShell({ children }: { children: ReactNode }) {
     });
   }
 
+  const isFocusRoom = pathname === "/focus";
+
   return (
     <TooltipProvider>
       <GuidedTourProvider>
       <CompanionProvider>
       <MusicProvider>
+      {isFocusRoom ? (
+        <div className="min-h-dvh w-full bg-canvas">{children}</div>
+      ) : (
       <div className="flex h-dvh overflow-hidden bg-canvas">
         <a
           href="#main"
@@ -140,6 +145,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </main>
         </div>
       </div>
+      )}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
       </MusicProvider>
       </CompanionProvider>

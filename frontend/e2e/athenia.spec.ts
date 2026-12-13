@@ -266,7 +266,7 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
 
     await page.goto("/dashboard");
     const maybeLater = page.getByRole("button", { name: /Maybe Later/i });
-    await maybeLater.waitFor({ state: "visible", timeout: 2500 }).then(() => maybeLater.click()).catch(() => {});
+    await maybeLater.waitFor({ state: "visible", timeout: 2500 }).then(() => maybeLater.click()).catch(() => { });
     await expect(page.getByRole("heading", { name: /Welcome back, Clara/i })).toBeVisible();
     await expect(page.getByRole("table").getByText("Lecture_08_Backpropagation_and_Gradient_Flow.pdf")).toBeVisible();
     await expect(page.getByText(/Minerva/i).first()).toBeVisible();
@@ -742,6 +742,69 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     await page.getByTestId("delete-link-jfKfPfyJRdk").click();
     await expect(page.getByTestId("saved-link-jfKfPfyJRdk")).toHaveCount(0);
     await expect(page.getByTestId("music-playing-indicator")).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Focus Mode hides navigation, runs custom timer with pause/resume, logs completion, transitions to break & history, and fits mobile cleanly", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+
+    await page.route("**/api/focus/sessions/**", (r) =>
+      r.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ detail: "Not found" }) }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 850 });
+    await page.goto("/focus");
+
+    // 1. Distraction-free room hides normal sidebar
+    await expect(page.getByTestId("focus-mode-room")).toBeVisible();
+    await expect(page.locator('aside[aria-label="Sidebar"]')).toHaveCount(0);
+
+    // 2. Configure Custom duration + subject + objective and start session
+    await page.getByTestId("focus-mode-custom").click();
+    await page.getByTestId("custom-focus-minutes").fill("35");
+    await page.getByTestId("focus-subject-input").fill("Parallel Programming");
+    await page.getByTestId("focus-objective-input").fill("Understand OpenMP critical sections");
+    await page.getByTestId("focus-begin-button").click();
+
+    await expect(page.getByTestId("focus-timer")).toBeVisible();
+    await expect(page.getByTestId("focus-active-objective")).toContainText("Understand OpenMP critical sections");
+    await expect(page.getByTestId("focus-companion")).toBeVisible();
+    await expect(page.getByTestId("focus-music-controls")).toBeVisible();
+
+    // 3. Pause & Resume
+    const playPause = page.getByTestId("focus-play-pause");
+    await playPause.click();
+    await expect(playPause).toContainText(/Resume/i);
+    await playPause.click();
+    await expect(playPause).toContainText(/Pause/i);
+
+    // 4. Complete session -> honest summary (no fake XP) -> Break screen
+    await page.getByTestId("focus-stop-trigger").click();
+    await page.getByTestId("focus-complete-early").click();
+    await expect(page.getByTestId("focus-session-summary")).toContainText(/Great work\. Time to recharge\./i);
+    await expect(page.getByTestId("focus-session-summary")).toContainText(/POST \/api\/focus\/sessions\/complete\//i);
+
+    await page.getByTestId("focus-start-break").click();
+    await expect(page.getByTestId("focus-break-screen")).toContainText(/Step back for a moment/i);
+
+    // 5. History & Insights drawer displays the real completed session
+    await page.getByTestId("focus-history-trigger").click();
+    await expect(page.getByTestId("focus-history-list")).toContainText("Parallel Programming");
+    await expect(page.getByTestId("focus-insights")).toContainText("1 session");
+    await page.keyboard.press("Escape");
+
+    // 6. Mobile zero horizontal overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    );
+    expect(overflow).toBe(false);
+
+    // 7. Exit Focus Mode returns to dashboard cleanly
+    await page.getByTestId("focus-exit-button").click();
+    await expect(page).toHaveURL(/\/dashboard/);
 
     expect(errors).toEqual([]);
   });

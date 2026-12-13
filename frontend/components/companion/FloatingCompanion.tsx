@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { Sparkles, X } from "lucide-react";
 import { CompanionCharacter } from "@/components/companion/CompanionCharacter";
@@ -9,6 +10,7 @@ import { useCompanion } from "@/components/companion/CompanionProvider";
 import { cn } from "@/lib/utils";
 
 export function FloatingCompanion() {
+  const pathname = usePathname();
   const prefersReduced = useReducedMotion();
   const {
     emotion,
@@ -27,6 +29,11 @@ export function FloatingCompanion() {
     updatePrefs,
     toggleRest,
   } = useCompanion();
+
+  // Focus Mode renders its own dedicated, calmer integrated FocusCompanion dock
+  if (pathname === "/focus") {
+    return null;
+  }
 
   // If user closed or disabled the floating widget, show a tiny discreet reopen chip (elevated above toasts)
   if (!prefs.enabled || prefs.minimized) {

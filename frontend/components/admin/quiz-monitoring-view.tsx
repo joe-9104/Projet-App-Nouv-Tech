@@ -1,18 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowRight,
+  Award,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
   Eye,
   Filter,
   ListChecks,
+  RefreshCw,
   Search,
+  ShieldCheck,
   XCircle,
 } from "lucide-react";
 import {
@@ -32,7 +35,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { EmptyState, ErrorState, Skeleton } from "@/components/ui/states";
 import { PageHeader, Surface } from "@/components/ui/surface";
-import { formatDate } from "@/lib/utils";
+import { cn, formatDate, initials } from "@/lib/utils";
 
 function statusTone(status: string) {
   if (status === "corrected") return "success" as const;
@@ -93,9 +96,20 @@ export function QuizMonitoringView() {
   });
 
   const totalCount = listQuery.data?.count ?? 0;
-  const quizzes = listQuery.data?.results ?? [];
+  const quizzes = useMemo(() => listQuery.data?.results ?? [], [listQuery.data]);
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const detail = detailQuery.data ?? null;
+
+  const pageStats = useMemo(() => {
+    const corrected = quizzes.filter((q) => q.status === "corrected").length;
+    const withIssues = quizzes.filter((q) => q.problem_count > 0).length;
+    const scored = quizzes.filter((q) => q.score_percent !== null);
+    const avgScore =
+      scored.length > 0
+        ? Math.round(scored.reduce((s, q) => s + (q.score_percent ?? 0), 0) / scored.length)
+        : null;
+    return { corrected, withIssues, avgScore };
+  }, [quizzes]);
 
   return (
     <div className="mx-auto flex w-full max-w-[1280px] flex-col gap-6 px-4 py-6 sm:px-8 sm:py-8">
@@ -104,11 +118,82 @@ export function QuizMonitoringView() {
         title="Quiz & Concept Resolution Monitoring"
         description="Inspect student quizzes, compare the exact concept_label sent by Module B with the Concept resolved by Module C, and spot pending or ambiguous mappings."
         actions={
-          <Badge tone="gold" className="font-mono text-xs tabular">
-            {totalCount} quiz{totalCount === 1 ? "" : "zes"}
-          </Badge>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => void listQuery.refetch()}
+              disabled={listQuery.isFetching}
+            >
+              <RefreshCw
+                className={cn("size-3.5", listQuery.isFetching && "animate-spin")}
+                aria-hidden
+              />
+              Refresh
+            </Button>
+            <Button asChild variant="gold" size="sm">
+              <Link href="/concepts/proposals">
+                <ShieldCheck className="size-4" aria-hidden />
+                Moderate Proposals
+              </Link>
+            </Button>
+          </div>
         }
       />
+
+      {/* 4 Real KPI Cards */}
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Surface className="p-4">
+          <div className="flex items-center justify-between text-xs text-fg-3">
+            <span className="font-medium">Total Quizzes</span>
+            <ListChecks className="size-4 text-gold-ink" aria-hidden />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold tabular text-fg">
+            {listQuery.isLoading ? "—" : totalCount}
+          </p>
+          <p className="mt-0.5 text-[11px] text-fg-3">Matching current filter scope</p>
+        </Surface>
+
+        <Surface className="p-4">
+          <div className="flex items-center justify-between text-xs text-fg-3">
+            <span className="font-medium">Corrected (Page)</span>
+            <CheckCircle2 className="size-4 text-success" aria-hidden />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold tabular text-fg">
+            {listQuery.isLoading ? "—" : pageStats.corrected}
+          </p>
+          <p className="mt-0.5 text-[11px] text-fg-3">Completed &amp; graded attempts</p>
+        </Surface>
+
+        <Surface className="p-4">
+          <div className="flex items-center justify-between text-xs text-fg-3">
+            <span className="font-medium">Average Score (Page)</span>
+            <Award className="size-4 text-gold-ink" aria-hidden />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold tabular text-fg">
+            {listQuery.isLoading
+              ? "—"
+              : pageStats.avgScore !== null
+                ? `${pageStats.avgScore}%`
+                : "—"}
+          </p>
+          <p className="mt-0.5 text-[11px] text-fg-3">Across scored quizzes shown</p>
+        </Surface>
+
+        <Surface className="p-4">
+          <div className="flex items-center justify-between text-xs text-fg-3">
+            <span className="font-medium">Mapping Issues (Page)</span>
+            <AlertTriangle
+              className={cn("size-4", pageStats.withIssues > 0 ? "text-warning" : "text-fg-3")}
+              aria-hidden
+            />
+          </div>
+          <p className="mt-2 font-mono text-2xl font-semibold tabular text-fg">
+            {listQuery.isLoading ? "—" : pageStats.withIssues}
+          </p>
+          <p className="mt-0.5 text-[11px] text-fg-3">Quizzes with unresolved/low links</p>
+        </Surface>
+      </div>
 
       <Surface className="p-4 sm:p-5 space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -236,14 +321,21 @@ export function QuizMonitoringView() {
                 </thead>
                 <tbody className="divide-y divide-line-subtle">
                   {quizzes.map((q: AdminQuizListItem) => (
-                    <tr key={q.id} className="transition-colors hover:bg-canvas/50">
+                    <tr key={q.id} className="transition-colors hover:bg-canvas/55">
                       <td className="px-3 py-3 max-w-[230px]">
                         <p className="font-semibold text-fg text-[13px] truncate">{q.title}</p>
                         <p className="font-mono text-[10.5px] text-fg-3 truncate">{q.id}</p>
                       </td>
                       <td className="px-3 py-3">
-                        <p className="font-medium text-fg">{q.student.name}</p>
-                        <p className="text-[11px] text-fg-3">{q.student.email}</p>
+                        <div className="flex items-center gap-2.5">
+                          <span className="flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-[10px] font-semibold text-fg-2">
+                            {initials(q.student.name || q.student.email)}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="truncate font-medium text-fg">{q.student.name}</p>
+                            <p className="truncate text-[11px] text-fg-3">{q.student.email}</p>
+                          </div>
+                        </div>
                       </td>
                       <td className="px-3 py-3 max-w-[160px]">
                         <Badge tone="neutral" className="font-mono text-[11px] truncate max-w-[150px]">

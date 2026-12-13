@@ -14,6 +14,7 @@ import {
   Settings,
   ShieldCheck,
   Sparkles,
+  Timer,
   Trophy,
   UserRound,
   Users,
@@ -51,6 +52,7 @@ export const studentNavigation: NavGroup[] = [
       { href: "/quizzes", label: "Quiz Center", icon: ListChecks, tourId: "quiz-center" },
       { href: "/quizzes/history", label: "Evaluation History", icon: History, tourId: "evaluation-history" },
       { href: "/study-plan", label: "Study Plan", icon: Route, tourId: "study-plan" },
+      { href: "/focus", label: "Focus Mode", icon: Timer },
     ],
   },
   {
@@ -106,6 +108,7 @@ export const PAGE_TITLES: Record<string, string> = {
   "/quizzes": "Quiz Center",
   "/quizzes/history": "Evaluation History",
   "/study-plan": "Study Plan",
+  "/focus": "Focus Mode",
   "/analytics": "Learning Analytics",
   "/knowledge-map": "Knowledge Map",
   "/gamification": "Companion & Rewards",
