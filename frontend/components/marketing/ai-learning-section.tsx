@@ -10,6 +10,7 @@ import {
   Sparkles,
   type LucideIcon,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { Reveal } from "@/components/motion";
 import { PreviewBadge } from "@/components/preview";
 import { cn } from "@/lib/utils";
@@ -225,68 +226,83 @@ export function AiLearningSection() {
             </div>
 
             {/* Right: Grounded AI Output */}
-            <div
-              key={active.id}
-              className="animate-fade-in flex flex-col justify-between bg-canvas/50 p-5 sm:p-7 lg:col-span-7"
-            >
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
-                  <div className="flex items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1 font-mono text-[11px] font-medium text-white">
-                      <span aria-hidden className="size-1.5 rounded-full bg-gold" />
-                      {active.label}
-                    </span>
-                    <span className="text-xs font-medium text-fg-2">{active.modeTag}</span>
-                  </div>
-                  <PreviewBadge feature="aiChat" />
-                </div>
-
-                <h3 className="mt-4 text-[16px] font-semibold leading-6 text-fg">
-                  {active.heading}
-                </h3>
-
-                <div className="mt-4 space-y-3">
-                  {active.blocks.map((block, i) => (
-                    <div
-                      key={i}
-                      className={cn(
-                        "rounded-lg border border-line bg-surface p-3.5",
-                        block.mono && "overflow-x-auto bg-surface",
-                      )}
-                    >
-                      {block.label && (
-                        <p className="mb-1 font-mono text-[11px] font-semibold text-fg-2">
-                          {block.label}
-                        </p>
-                      )}
-                      <p
-                        className={cn(
-                          "leading-6 text-fg",
-                          block.mono ? "whitespace-nowrap font-mono text-xs" : "text-[13px]",
-                        )}
-                      >
-                        {block.text}
-                      </p>
+            <div className="flex flex-col justify-between bg-canvas/50 p-5 sm:p-7 lg:col-span-7">
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={active.id}
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -4 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  className="flex flex-1 flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3.5">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-md bg-ink px-2.5 py-1 font-mono text-[11px] font-medium text-white">
+                          <span aria-hidden className="size-1.5 rounded-full bg-gold" />
+                          {active.label}
+                        </span>
+                        <span className="text-xs font-medium text-fg-2">{active.modeTag}</span>
+                      </div>
+                      <PreviewBadge feature="aiChat" />
                     </div>
-                  ))}
-                </div>
-              </div>
 
-              {/* Verifiable Citations Footer */}
-              <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {active.citations.map((cite) => (
-                    <span
-                      key={cite}
-                      className="inline-flex items-center gap-1.5 rounded-full border border-gold-line bg-gold-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-gold-ink"
-                    >
-                      <BookOpenCheck className="size-3" aria-hidden />
-                      Source: {cite}
-                    </span>
-                  ))}
-                </div>
-                <span className="font-mono text-[10px] text-fg-3">Zero ungrounded claims</span>
-              </div>
+                    <h3 className="mt-4 text-[16px] font-semibold leading-6 text-fg">
+                      {active.heading}
+                    </h3>
+
+                    <div className="mt-4 space-y-3">
+                      {active.blocks.map((block, i) => (
+                        <motion.div
+                          key={i}
+                          initial={{ opacity: 0, y: 5 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{
+                            duration: 0.24,
+                            delay: i * 0.05,
+                            ease: [0.22, 1, 0.36, 1],
+                          }}
+                          className={cn(
+                            "rounded-lg border border-line bg-surface p-3.5",
+                            block.mono && "overflow-x-auto bg-surface",
+                          )}
+                        >
+                          {block.label && (
+                            <p className="mb-1 font-mono text-[11px] font-semibold text-fg-2">
+                              {block.label}
+                            </p>
+                          )}
+                          <p
+                            className={cn(
+                              "leading-6 text-fg",
+                              block.mono ? "whitespace-nowrap font-mono text-xs" : "text-[13px]",
+                            )}
+                          >
+                            {block.text}
+                          </p>
+                        </motion.div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Verifiable Citations Footer */}
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3.5">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {active.citations.map((cite) => (
+                        <span
+                          key={cite}
+                          className="inline-flex items-center gap-1.5 rounded-full border border-gold-line bg-gold-tint px-2.5 py-0.5 font-mono text-[11px] font-medium text-gold-ink"
+                        >
+                          <BookOpenCheck className="size-3" aria-hidden />
+                          Source: {cite}
+                        </span>
+                      ))}
+                    </div>
+                    <span className="font-mono text-[10px] text-fg-3">Zero ungrounded claims</span>
+                  </div>
+                </motion.div>
+              </AnimatePresence>
             </div>
           </div>
         </Reveal>

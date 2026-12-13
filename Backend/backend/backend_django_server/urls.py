@@ -24,4 +24,5 @@ urlpatterns = [
     path('api/generation/', include('apps.B_GENERATION.generation.urls')),
     path('api/quizzes/', include('apps.B_GENERATION.quizzes.urls')),
     path('api/learning/', include('apps.C_LEARNER.learner.urls')),
+    path('api/gamification/', include('apps.C_LEARNER.learner.gamification_urls')),
 ]

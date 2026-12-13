@@ -60,13 +60,23 @@ export function HowItWorksSection() {
         </Reveal>
 
         {/* 4-Step Architectural Progression connected by continuous hairline rules */}
-        <Reveal delay={0.08} className="mt-12">
+        <div className="mt-12">
           <div className="relative border-y border-line bg-surface/60">
-            <ol className="grid grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-4 lg:divide-x">
+            {/* Progressive golden top rail drawn via GSAP ScrollTrigger */}
+            <div
+              data-gsap-draw-x
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-0 h-[2px] origin-left bg-gradient-to-r from-gold/80 via-gold to-gold/30"
+            />
+            <ol
+              data-gsap-stagger
+              className="grid grid-cols-1 divide-y divide-line md:grid-cols-2 md:divide-y-0 lg:grid-cols-4 lg:divide-x"
+            >
               {STEPS.map((step, index) => (
                 <li
                   key={step.num}
-                  className="group relative flex flex-col justify-between p-6 transition-colors hover:bg-surface sm:p-7"
+                  data-gsap-item
+                  className="group relative flex flex-col justify-between p-6 transition-[background-color,box-shadow] duration-200 hover:bg-surface sm:p-7"
                 >
                   {/* Top Stepper Rail */}
                   <div>
@@ -82,7 +92,7 @@ export function HowItWorksSection() {
                         <span className="eyebrow text-[10px]">{step.phase}</span>
                         {index < STEPS.length - 1 && (
                           <ArrowRight
-                            className="hidden size-3.5 text-fg-3 lg:inline-block"
+                            className="hidden size-3.5 text-fg-3 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:text-gold-ink lg:inline-block"
                             aria-hidden
                           />
                         )}
@@ -99,7 +109,7 @@ export function HowItWorksSection() {
                   </div>
 
                   {/* Micro-spec footer */}
-                  <div className="mt-6 flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-canvas px-3 py-2 font-mono text-[11px]">
+                  <div className="mt-6 flex items-center justify-between gap-2 rounded-md border border-line-subtle bg-canvas px-3 py-2 font-mono text-[11px] transition-colors duration-200 group-hover:border-gold-line/70">
                     <span className="text-fg-3">{step.artifactLabel}</span>
                     <span className="truncate font-medium text-fg">{step.artifactValue}</span>
                   </div>
@@ -107,7 +117,7 @@ export function HowItWorksSection() {
               ))}
             </ol>
           </div>
-        </Reveal>
+        </div>
       </div>
     </section>
   );

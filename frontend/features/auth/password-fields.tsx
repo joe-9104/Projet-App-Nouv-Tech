@@ -7,11 +7,22 @@ import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { checkPassword } from "./schemas";
 
-export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function PasswordInput(
-  { className, ...props },
+export interface PasswordInputProps extends InputHTMLAttributes<HTMLInputElement> {
+  onVisibilityChange?: (visible: boolean) => void;
+}
+
+export const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function PasswordInput(
+  { className, onVisibilityChange, ...props },
   ref,
 ) {
   const [show, setShow] = useState(false);
+
+  function toggleVisibility() {
+    const next = !show;
+    setShow(next);
+    onVisibilityChange?.(next);
+  }
+
   return (
     <Input
       ref={ref}
@@ -21,7 +32,8 @@ export const PasswordInput = forwardRef<HTMLInputElement, InputHTMLAttributes<HT
       trailing={
         <button
           type="button"
-          onClick={() => setShow((s) => !s)}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={toggleVisibility}
           aria-label={show ? "Hide password" : "Show password"}
           aria-pressed={show}
           className="flex size-8 items-center justify-center rounded-md text-fg-3 transition-colors duration-150 hover:bg-surface-2 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"

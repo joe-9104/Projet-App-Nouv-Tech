@@ -7,29 +7,34 @@ import { Button } from "@/components/ui/button";
 export function FinalCtaSection() {
   return (
     <section className="relative overflow-hidden bg-ink py-20 text-white sm:py-28">
-      {/* Subtle Concentric Academic Arc SVG Motif */}
-      <svg
+      {/* Subtle Concentric Academic Arc SVG Motif with desktop scroll parallax */}
+      <div
+        data-gsap-parallax
         aria-hidden
-        viewBox="0 0 1200 420"
-        fill="none"
-        className="pointer-events-none absolute inset-x-0 top-1/2 mx-auto h-[460px] w-[1200px] max-w-none -translate-y-1/2 opacity-30"
+        className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2"
       >
-        <circle cx="600" cy="420" r="220" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="1" />
-        <circle
-          cx="600"
-          cy="420"
-          r="340"
-          stroke="#F5B91B"
-          strokeOpacity="0.28"
-          strokeWidth="1"
-          strokeDasharray="4 6"
-        />
-        <circle cx="600" cy="420" r="470" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="1" />
-        <circle cx="600" cy="420" r="610" stroke="#FFFFFF" strokeOpacity="0.06" strokeWidth="1" />
-        {/* Meridian tick + golden apex node */}
-        <line x1="600" y1="20" x2="600" y2="110" stroke="#FFFFFF" strokeOpacity="0.14" />
-        <circle cx="600" cy="80" r="4" fill="#F5B91B" />
-      </svg>
+        <svg
+          viewBox="0 0 1200 420"
+          fill="none"
+          className="mx-auto h-[460px] w-[1200px] max-w-none opacity-30"
+        >
+          <circle cx="600" cy="420" r="220" stroke="#FFFFFF" strokeOpacity="0.12" strokeWidth="1" />
+          <circle
+            cx="600"
+            cy="420"
+            r="340"
+            stroke="#F5B91B"
+            strokeOpacity="0.28"
+            strokeWidth="1"
+            strokeDasharray="4 6"
+          />
+          <circle cx="600" cy="420" r="470" stroke="#FFFFFF" strokeOpacity="0.09" strokeWidth="1" />
+          <circle cx="600" cy="420" r="610" stroke="#FFFFFF" strokeOpacity="0.06" strokeWidth="1" />
+          {/* Meridian tick + golden apex node */}
+          <line x1="600" y1="20" x2="600" y2="110" stroke="#FFFFFF" strokeOpacity="0.14" />
+          <circle cx="600" cy="80" r="4" fill="#F5B91B" />
+        </svg>
+      </div>
 
       <div className="relative mx-auto w-full max-w-[1280px] px-4 sm:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">
@@ -50,13 +55,26 @@ export function FinalCtaSection() {
           </p>
 
           <div className="mt-9 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-            <Button variant="gold" size="xl" asChild className="font-semibold">
+            <Button
+              variant="gold"
+              size="xl"
+              asChild
+              className="group font-semibold transition-[transform,box-shadow,background-color] duration-200 hover:-translate-y-[1px] hover:shadow-[0_10px_26px_-8px_rgb(245_185_27/0.55)] active:translate-y-0"
+            >
               <Link href="/register">
                 Start learning
-                <ArrowRight className="size-4" aria-hidden />
+                <ArrowRight
+                  className="size-4 transition-transform duration-200 group-hover:translate-x-0.5"
+                  aria-hidden
+                />
               </Link>
             </Button>
-            <Button variant="dark" size="xl" asChild>
+            <Button
+              variant="dark"
+              size="xl"
+              asChild
+              className="transition-[transform,border-color,background-color] duration-200 hover:-translate-y-[1px] active:translate-y-0"
+            >
               <Link href="/login">Sign in to your workspace</Link>
             </Button>
           </div>

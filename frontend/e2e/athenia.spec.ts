@@ -30,7 +30,7 @@ const MOCK_DOCS = {
 };
 
 test.describe("Athenia Public & Auth Flows", () => {
-  test("Landing page renders hero, interactive preview, and zero horizontal overflow on desktop & mobile", async ({ page }) => {
+  test("Landing page renders hero choreography, living preview, scroll storytelling, reduced motion, and zero horizontal overflow", async ({ page }) => {
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
 
@@ -39,16 +39,47 @@ test.describe("Athenia Public & Auth Flows", () => {
     await expect(page.getByRole("heading", { level: 1 })).toContainText(/Your knowledge/i);
     await expect(page.getByRole("link", { name: /Start learning/i }).first()).toBeVisible();
 
+    // Living hero workspace quick actions switch cleanly
+    await page.getByRole("button", { name: /^Summarize$/i }).first().click();
+    await expect(page.getByText(/Summarize §2\.2 Quadratic Equations/i)).toBeVisible();
+    await page.getByRole("button", { name: /^Generate Quiz$/i }).first().click();
+    await expect(page.getByText(/Q1 · Concept: Quadratic Formula/i)).toBeVisible();
+
+    // Scroll through storytelling sections (Document Intelligence, Learner Model flow, Final CTA)
+    await page.locator("#intelligence").scrollIntoViewIfNeeded();
+    await expect(page.getByText(/Indexed Document Record/i)).toBeVisible();
+
+    await page.locator("#learner-model").scrollIntoViewIfNeeded();
+    await expect(page.getByText(/4-State Learner Model/i).first()).toBeVisible();
+    await expect(page.getByText(/Personalized Recommendations/i).first()).toBeVisible();
+
+    await page.getByText(/Turn every lecture PDF into calibrated mastery/i).scrollIntoViewIfNeeded();
+    await expect(page.getByText(/Turn every lecture PDF into calibrated mastery/i)).toBeVisible();
+
     const desktopOverflow = await page.evaluate(
       () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
     );
     expect(desktopOverflow).toBe(false);
 
-    await page.setViewportSize({ width: 390, height: 844 });
-    const mobileOverflow = await page.evaluate(
-      () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
-    );
-    expect(mobileOverflow).toBe(false);
+    // Tablet & Mobile zero overflow
+    for (const vp of [
+      { width: 768, height: 1024 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+      );
+      expect(overflow, `Expected zero overflow at ${vp.width}px`).toBe(false);
+    }
+
+    // Reduced-motion mode keeps all hero and scrolled content immediately visible
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByText(/Turn every lecture PDF into calibrated mastery/i)).toBeVisible();
+
     expect(errors).toEqual([]);
   });
 
@@ -112,18 +143,35 @@ test.describe("Athenia Public & Auth Flows", () => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/login");
 
+    // Interactive Login Athena Owl state transitions: idle -> email -> password -> peek -> password -> error
+    const owl = page.getByTestId("login-owl-mascot");
+    await expect(owl).toBeVisible();
+    await expect(owl).toHaveAttribute("data-owl-mood", "idle");
+
+    const emailInput = page.getByLabel(/Email address/i);
+    await emailInput.focus();
+    await expect(owl).toHaveAttribute("data-owl-mood", "email");
+    await emailInput.fill("clara@university.edu");
+    await expect(owl).toHaveAttribute("data-owl-mood", "email");
+
     const pwInput = page.getByLabel(/^Password$/i);
+    await pwInput.focus();
+    await expect(owl).toHaveAttribute("data-owl-mood", "password");
     await pwInput.fill("SecretPass123!");
     await expect(pwInput).toHaveAttribute("type", "password");
+
     await page.getByRole("button", { name: /Show password/i }).click();
     await expect(pwInput).toHaveAttribute("type", "text");
+    await expect(owl).toHaveAttribute("data-owl-mood", "peek");
+
     await page.getByRole("button", { name: /Hide password/i }).click();
     await expect(pwInput).toHaveAttribute("type", "password");
+    await expect(owl).toHaveAttribute("data-owl-mood", "password");
 
-    await page.getByLabel(/Email address/i).fill("clara@university.edu");
     await page.getByRole("button", { name: /^Sign in$/i }).click();
     await expect(page.getByRole("button", { name: /Signing in\.\.\./i })).toBeDisabled();
     await expect(page.getByRole("alert").filter({ hasText: /Invalid credentials/i })).toBeVisible();
+    await expect(owl).toHaveAttribute("data-owl-mood", "error");
 
     // Reduced motion check
     await page.emulateMedia({ reducedMotion: "reduce" });
@@ -277,7 +325,7 @@ test.describe("Athenia Authenticated Platform — Full & Zero-History Flows", ()
     await expect(page.getByText(/Hatchling Scribe/i).first()).toBeVisible();
 
     await page.goto("/analytics");
-    await expect(page.getByText(/No learning observations recorded yet/i)).toBeVisible();
+    await expect(page.getByText(/No learning observations recorded yet/i).first()).toBeVisible();
 
     await page.goto("/profile");
     await expect(page.getByText(/No learning history yet/i)).toBeVisible();

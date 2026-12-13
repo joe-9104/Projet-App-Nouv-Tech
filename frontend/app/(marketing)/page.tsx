@@ -4,6 +4,7 @@ import { AnalyticsSection } from "@/components/marketing/analytics-section";
 import { DocumentIntelligenceSection } from "@/components/marketing/document-intelligence-section";
 import { FinalCtaSection } from "@/components/marketing/final-cta-section";
 import { HeroSection } from "@/components/marketing/hero-section";
+import { HomepageScrollOrchestrator } from "@/components/marketing/homepage-scroll-orchestrator";
 import { HowItWorksSection } from "@/components/marketing/how-it-works-section";
 import { LearnerModelSection } from "@/components/marketing/learner-model-section";
 import { ProductPreviewSection } from "@/components/marketing/product-preview-section";
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 
 export default function MarketingLandingPage() {
   return (
-    <>
+    <HomepageScrollOrchestrator>
       <HeroSection />
       <HowItWorksSection />
       <DocumentIntelligenceSection />
@@ -25,6 +26,6 @@ export default function MarketingLandingPage() {
       <AnalyticsSection />
       <ProductPreviewSection />
       <FinalCtaSection />
-    </>
+    </HomepageScrollOrchestrator>
   );
 }

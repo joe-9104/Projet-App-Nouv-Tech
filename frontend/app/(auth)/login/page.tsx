@@ -13,6 +13,7 @@ import { RedirectIfAuthenticated } from "@/features/auth/guards";
 import { isAdminUser, useAuth } from "@/features/auth/auth-provider";
 import { PasswordInput } from "@/features/auth/password-fields";
 import { GoogleSignInButton } from "@/features/auth/google-button";
+import { LoginOwlMascot, type LoginOwlMood } from "@/features/auth/login-owl-mascot";
 import { loginSchema, type LoginValues } from "@/features/auth/schemas";
 import { Field, Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -29,7 +30,13 @@ function LoginForm() {
   const hasExplicitNext = Boolean(rawNext);
   const nextUrl = safeRedirect(rawNext, "/dashboard");
   const { login, sessionExpired } = useAuth();
+
   const [serverError, setServerError] = useState<string | null>(null);
+  const [focusedField, setFocusedField] = useState<"none" | "email" | "password">("none");
+  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [lookRatio, setLookRatio] = useState(0.5);
+  const [typingPulse, setTypingPulse] = useState(0);
+  const [authSucceeded, setAuthSucceeded] = useState(false);
 
   const {
     register,
@@ -40,10 +47,28 @@ function LoginForm() {
     defaultValues: { email: "", password: "" },
   });
 
+  const emailField = register("email");
+  const passwordField = register("password");
+
+  const owlMood: LoginOwlMood = authSucceeded
+    ? "success"
+    : isSubmitting
+      ? "submitting"
+      : focusedField === "password"
+        ? passwordVisible
+          ? "peek"
+          : "password"
+        : focusedField === "email"
+          ? "email"
+          : serverError || Boolean(errors.email) || Boolean(errors.password)
+            ? "error"
+            : "idle";
+
   async function onSubmit(values: LoginValues) {
     setServerError(null);
     try {
       const user = await login(values);
+      setAuthSucceeded(true);
       toast.success(`Welcome back${user.first_name ? `, ${user.first_name}` : ""}`);
       const target = hasExplicitNext && nextUrl !== "/dashboard"
         ? nextUrl
@@ -65,6 +90,13 @@ function LoginForm() {
       <AuthShell
         title="Sign in to Athenia"
         subtitle="Continue with your university courses, grounded AI workspace, and personal study plan."
+        headerVisual={
+          <LoginOwlMascot
+            mood={owlMood}
+            lookRatio={lookRatio}
+            typingPulse={typingPulse}
+          />
+        }
         footer={
           <>
             New to Athenia?{" "}
@@ -93,6 +125,7 @@ function LoginForm() {
             <GoogleSignInButton
               disabled={isSubmitting}
               onSuccess={() => {
+                setAuthSucceeded(true);
                 toast.success("Signed in with Google");
                 router.replace(nextUrl);
               }}
@@ -116,7 +149,23 @@ function LoginForm() {
                   className="h-11"
                   aria-invalid={Boolean(errors.email)}
                   aria-describedby={errors.email ? "login-email-error" : undefined}
-                  {...register("email")}
+                  {...emailField}
+                  onFocus={(e) => {
+                    setFocusedField("email");
+                    const len = e.currentTarget.value.length;
+                    setLookRatio(len === 0 ? 0.2 : Math.min(1, len / 28));
+                  }}
+                  onBlur={(e) => {
+                    emailField.onBlur(e);
+                    setFocusedField((prev) => (prev === "email" ? "none" : prev));
+                  }}
+                  onChange={(e) => {
+                    emailField.onChange(e);
+                    const val = e.currentTarget.value;
+                    const caret = e.currentTarget.selectionStart ?? val.length;
+                    setLookRatio(Math.min(1, Math.max(0.08, caret / 28)));
+                    setTypingPulse((n) => n + 1);
+                  }}
                 />
               </Field>
             </motion.div>
@@ -146,7 +195,13 @@ function LoginForm() {
                   className="h-11"
                   aria-invalid={Boolean(errors.password)}
                   aria-describedby={errors.password ? "login-password-error" : undefined}
-                  {...register("password")}
+                  onVisibilityChange={(visible) => setPasswordVisible(visible)}
+                  {...passwordField}
+                  onFocus={() => setFocusedField("password")}
+                  onBlur={(e) => {
+                    passwordField.onBlur(e);
+                    setFocusedField((prev) => (prev === "password" ? "none" : prev));
+                  }}
                 />
               </Field>
             </motion.div>

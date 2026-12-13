@@ -163,8 +163,11 @@ export function AnalyticsSection() {
               </div>
 
               {/* Right Analytical Readout */}
-              <div className="flex flex-col justify-between divide-y divide-line-subtle bg-canvas/35 lg:col-span-4">
-                <div className="p-5">
+              <div
+                data-gsap-stagger
+                className="flex flex-col justify-between divide-y divide-line-subtle bg-canvas/35 lg:col-span-4"
+              >
+                <div data-gsap-item className="p-5">
                   <div className="flex items-center justify-between text-xs text-fg-2">
                     <span className="flex items-center gap-1.5 font-medium">
                       <TrendingUp className="size-3.5 text-gold-ink" aria-hidden />
@@ -182,7 +185,7 @@ export function AnalyticsSection() {
                   </p>
                 </div>
 
-                <div className="p-5">
+                <div data-gsap-item className="p-5">
                   <div className="flex items-center gap-1.5 text-xs font-medium text-fg-2">
                     <Activity className="size-3.5 text-fg-3" aria-hidden />
                     <span>Evidence Depth</span>
@@ -195,7 +198,7 @@ export function AnalyticsSection() {
                   </p>
                 </div>
 
-                <div className="p-5">
+                <div data-gsap-item className="p-5">
                   <div className="flex items-center gap-1.5 text-xs font-medium text-fg-2">
                     <Layers className="size-3.5 text-fg-3" aria-hidden />
                     <span>Epistemic Coverage</span>

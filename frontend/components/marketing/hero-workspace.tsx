@@ -9,6 +9,7 @@ import {
   Sparkles,
   TrendingUp,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { LogoMark } from "@/components/brand";
 import { DocumentStatusBadge } from "@/components/documents/document-status";
 import { PreviewBadge } from "@/components/preview";
@@ -18,6 +19,8 @@ import type { MasteryState } from "@/types/learning";
 
 type QuickActionKey = "explain" | "summarize" | "quiz";
 type CitationTarget = "page12" | "page14";
+
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 const QUICK_ACTIONS: { key: QuickActionKey; label: string }[] = [
   { key: "explain", label: "Explain" },
@@ -186,8 +189,8 @@ export function HeroWorkspace() {
                   </p>
                 </div>
 
-                {/* Golden-Tinted Highlighted Passage */}
-                <div
+                {/* Golden-Tinted Highlighted Passage with subtle living pulse */}
+                <motion.div
                   onClick={() => setFocusedCitation("page12")}
                   role="button"
                   tabIndex={0}
@@ -197,17 +200,37 @@ export function HeroWorkspace() {
                       setFocusedCitation("page12");
                     }
                   }}
+                  animate={
+                    focusedCitation === "page12"
+                      ? {
+                          boxShadow: [
+                            "0 0 0 2px rgb(245 185 27 / 0.35)",
+                            "0 0 0 4px rgb(245 185 27 / 0.14)",
+                            "0 0 0 2px rgb(245 185 27 / 0.35)",
+                          ],
+                        }
+                      : { boxShadow: "0 0 0 0px rgb(245 185 27 / 0)" }
+                  }
+                  transition={{ duration: 3.4, repeat: Infinity, ease: "easeInOut" }}
                   className={cn(
-                    "rounded-lg border border-gold-line bg-gold-tint p-3.5 text-left transition-shadow duration-200",
+                    "cursor-pointer rounded-lg border border-gold-line bg-gold-tint p-3.5 text-left transition-colors duration-200",
                     focusedCitation === "page12" && "ring-2 ring-gold/45",
                   )}
                 >
                   <div className="mb-1 flex items-center justify-between gap-2">
                     <span className="inline-flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-gold-ink">
-                      <span aria-hidden className="size-1.5 rounded-full bg-gold" />
+                      <span
+                        aria-hidden
+                        className={cn(
+                          "size-1.5 rounded-full bg-gold",
+                          focusedCitation === "page12" && "animate-pulse motion-reduce:animate-none",
+                        )}
+                      />
                       Selected passage · Page 8
                     </span>
-                    <span className="font-mono text-[10px] text-gold-ink">Cited</span>
+                    <span className="rounded bg-gold/20 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-gold-ink">
+                      Cited
+                    </span>
                   </div>
                   <p className="text-[12.5px] leading-5 text-fg">
                     When <span className="font-mono text-[11.5px] font-medium">Δ &gt; 0</span>, the
@@ -218,7 +241,7 @@ export function HeroWorkspace() {
                     <span className="font-mono text-[11.5px] font-medium">Δ &lt; 0</span>, there are
                     no real roots.
                   </p>
-                </div>
+                </motion.div>
 
                 {/* Linked Figure Callout (Page 10 · Fig 2.2) */}
                 <div
@@ -232,7 +255,7 @@ export function HeroWorkspace() {
                     }
                   }}
                   className={cn(
-                    "flex items-center justify-between gap-3 rounded-lg border bg-canvas/70 px-3 py-2 text-left transition-all duration-200",
+                    "flex cursor-pointer items-center justify-between gap-3 rounded-lg border bg-canvas/70 px-3 py-2 text-left transition-all duration-200",
                     focusedCitation === "page14"
                       ? "border-gold-line bg-gold-tint/70 ring-2 ring-gold/45"
                       : "border-line-subtle hover:border-line",
@@ -248,9 +271,13 @@ export function HeroWorkspace() {
                   </div>
                   <div className="hidden shrink-0 items-end gap-1 sm:flex" aria-hidden>
                     {[18, 14, 10, 7, 4, 3].map((h, idx) => (
-                      <span
+                      <motion.span
                         key={idx}
-                        className="w-1.5 rounded-xs bg-ink/75"
+                        initial={{ scaleY: 0.2 }}
+                        whileInView={{ scaleY: 1 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.4, delay: 0.08 * idx, ease: EASE }}
+                        className="w-1.5 origin-bottom rounded-xs bg-ink/75"
                         style={{ height: `${h}px` }}
                       />
                     ))}
@@ -285,13 +312,15 @@ export function HeroWorkspace() {
                   {QUICK_ACTIONS.map((chip) => {
                     const active = activeAction === chip.key;
                     return (
-                      <button
+                      <motion.button
                         key={chip.key}
                         type="button"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.97 }}
                         onClick={() => setActiveAction(chip.key)}
                         aria-pressed={active}
                         className={cn(
-                          "inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-all",
+                          "inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition-colors",
                           active
                             ? "border-ink bg-ink text-white shadow-xs"
                             : "border-line bg-surface text-fg-2 hover:border-[#d2d2ce] hover:text-fg",
@@ -299,24 +328,34 @@ export function HeroWorkspace() {
                       >
                         {active && <span aria-hidden className="size-1.5 rounded-full bg-gold" />}
                         {chip.label}
-                      </button>
+                      </motion.button>
                     );
                   })}
                 </div>
               </div>
 
-              {/* Grounded Explanation Card */}
+              {/* Grounded Explanation Card with smooth controlled demo transition */}
               <div className="mt-3.5 rounded-lg border border-line bg-surface p-3.5 shadow-xs">
-                <p className="border-b border-line-subtle pb-2 text-xs font-medium text-fg-2">
-                  “{response.prompt}”
-                </p>
-                <div className="mt-2.5 space-y-2 text-[12.5px] leading-5 text-fg">
-                  <p>{response.lead}</p>
-                  <p className="text-fg-2">{response.detail}</p>
-                  <p className="rounded-md bg-canvas px-2.5 py-1.5 text-xs font-medium text-fg">
-                    {response.takeaway}
-                  </p>
-                </div>
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={activeAction}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.22, ease: EASE }}
+                  >
+                    <p className="border-b border-line-subtle pb-2 text-xs font-medium text-fg-2">
+                      “{response.prompt}”
+                    </p>
+                    <div className="mt-2.5 space-y-2 text-[12.5px] leading-5 text-fg">
+                      <p>{response.lead}</p>
+                      <p className="text-fg-2">{response.detail}</p>
+                      <p className="rounded-md bg-canvas px-2.5 py-1.5 text-xs font-medium text-fg">
+                        {response.takeaway}
+                      </p>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
 
                 {/* Clickable Citation Pills */}
                 <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-line-subtle pt-2.5">
@@ -324,9 +363,9 @@ export function HeroWorkspace() {
                     type="button"
                     onClick={() => setFocusedCitation("page12")}
                     className={cn(
-                      "inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors",
+                      "inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-all duration-150 hover:-translate-y-[0.5px]",
                       focusedCitation === "page12"
-                        ? "border-gold-line bg-gold-tint text-gold-ink"
+                        ? "border-gold-line bg-gold-tint text-gold-ink shadow-xs"
                         : "border-line bg-canvas text-fg-2 hover:border-gold-line hover:text-fg",
                     )}
                   >
@@ -337,9 +376,9 @@ export function HeroWorkspace() {
                     type="button"
                     onClick={() => setFocusedCitation("page14")}
                     className={cn(
-                      "inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-colors",
+                      "inline-flex min-h-7 items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[11px] font-medium transition-all duration-150 hover:-translate-y-[0.5px]",
                       focusedCitation === "page14"
-                        ? "border-gold-line bg-gold-tint text-gold-ink"
+                        ? "border-gold-line bg-gold-tint text-gold-ink shadow-xs"
                         : "border-line bg-canvas text-fg-2 hover:border-gold-line hover:text-fg",
                     )}
                   >
@@ -353,11 +392,13 @@ export function HeroWorkspace() {
         </div>
       </div>
 
-      {/* Layered Floating Intelligence Cards (c & d)
-          Stacked cleanly below <lg to prevent mobile overflow; architecturally layered over bottom rail on lg+ */}
-      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:relative lg:z-10 lg:-mt-16 lg:px-5">
+      {/* Layered Floating Intelligence Cards (c & d) */}
+      <div
+        data-hero-float-cards
+        className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:relative lg:z-10 lg:-mt-16 lg:px-5"
+      >
         {/* (c) Floating Learning Progress Card — 4-state concept mastery */}
-        <div className="rounded-xl border border-line bg-surface p-4 shadow-pop">
+        <div className="rounded-xl border border-line bg-surface p-4 shadow-pop transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg">
           <div className="flex items-center justify-between gap-2 border-b border-line-subtle pb-2.5">
             <div className="flex items-center gap-2">
               <TrendingUp className="size-3.5 text-gold-ink" aria-hidden />
@@ -367,7 +408,7 @@ export function HeroWorkspace() {
           </div>
 
           <ul className="mt-3 space-y-2.5">
-            {HERO_CONCEPTS.map((item) => {
+            {HERO_CONCEPTS.map((item, idx) => {
               const isUnknown = item.state === "unknown";
               return (
                 <li key={item.name} className="space-y-1">
@@ -410,9 +451,13 @@ export function HeroWorkspace() {
                     />
                   ) : (
                     <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-2">
-                      <div
-                        className="h-full rounded-full transition-all"
-                        style={{ width: `${item.accuracy}%`, background: item.barColor }}
+                      <motion.div
+                        initial={{ width: 0 }}
+                        whileInView={{ width: `${item.accuracy}%` }}
+                        viewport={{ once: true, margin: "-40px" }}
+                        transition={{ duration: 0.72, delay: 0.1 + idx * 0.08, ease: EASE }}
+                        className="h-full rounded-full"
+                        style={{ background: item.barColor }}
                       />
                     </div>
                   )}
@@ -423,7 +468,7 @@ export function HeroWorkspace() {
         </div>
 
         {/* (d) Floating Personalized Recommendation Card */}
-        <div className="flex flex-col justify-between rounded-xl border border-line bg-surface p-4 shadow-pop">
+        <div className="flex flex-col justify-between rounded-xl border border-line bg-surface p-4 shadow-pop transition-[transform,box-shadow] duration-200 hover:-translate-y-0.5 hover:shadow-lg">
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line-subtle pb-2.5">
               <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-fg">

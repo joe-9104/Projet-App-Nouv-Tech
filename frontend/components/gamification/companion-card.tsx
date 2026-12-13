@@ -114,11 +114,38 @@ export function CompanionCard({
     <Surface className="overflow-hidden">
       {/* Main Horizontal Split */}
       <div className="grid divide-y divide-line lg:grid-cols-12 lg:divide-x lg:divide-y-0">
-        {/* Left: Minerva Showcase Stage */}
-        <div className="relative flex flex-col items-center justify-between bg-canvas/60 p-6 sm:p-7 lg:col-span-5">
-          <div className="flex w-full items-center justify-between gap-2">
+        {/* Left: Athena Showcase Stage (elevated aura for Lv. 4 Gilded Savant & Lv. 5 Aegis Luminary) */}
+        <div
+          className={cn(
+            "relative flex flex-col items-center justify-between overflow-hidden p-6 transition-colors duration-300 sm:p-7 lg:col-span-5",
+            displayedLevel >= 5
+              ? "bg-[radial-gradient(circle_at_50%_42%,rgba(245,185,27,0.16),rgba(249,248,244,0.92)_68%)]"
+              : displayedLevel === 4
+                ? "bg-[radial-gradient(circle_at_50%_44%,rgba(217,164,65,0.12),rgba(249,248,244,0.94)_66%)]"
+                : "bg-canvas/60",
+          )}
+        >
+          {displayedLevel >= 4 && (
+            <div
+              aria-hidden="true"
+              className={cn(
+                "pointer-events-none absolute inset-x-0 top-0 h-[2px]",
+                displayedLevel >= 5
+                  ? "bg-gradient-to-r from-transparent via-gold to-transparent"
+                  : "bg-gradient-to-r from-transparent via-gold/65 to-transparent",
+              )}
+            />
+          )}
+
+          <div className="relative flex w-full items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Badge tone="dark" className="font-mono tabular">
+              <Badge
+                tone={displayedLevel >= 4 ? "gold" : "dark"}
+                className={cn(
+                  "font-mono tabular",
+                  displayedLevel >= 5 && "ring-1 ring-gold/60 shadow-xs",
+                )}
+              >
                 Lv. {displayedLevel}
               </Badge>
               <Badge tone={moodInfo.tone}>{moodInfo.label}</Badge>
@@ -126,7 +153,7 @@ export function CompanionCard({
             <PreviewBadge feature="gamification" />
           </div>
 
-          <div className="my-5 flex flex-col items-center">
+          <div className="relative my-5 flex flex-col items-center">
             <CompanionCharacter
               emotion={MOOD_TO_EMOTION[companion.mood]}
               level={displayedLevel}
@@ -138,9 +165,27 @@ export function CompanionCard({
               <div className="flex items-center justify-center gap-2">
                 <h2 className="text-lg font-semibold tracking-tight text-fg">{companion.name}</h2>
                 <span className="text-xs text-fg-3">·</span>
-                <span className="text-sm font-medium text-fg-2">{inspectedStage.title}</span>
+                <span
+                  className={cn(
+                    "text-sm font-semibold",
+                    displayedLevel >= 5
+                      ? "text-gold-ink"
+                      : displayedLevel === 4
+                        ? "text-[#8C6410]"
+                        : "font-medium text-fg-2",
+                  )}
+                >
+                  {inspectedStage.title}
+                </span>
               </div>
-              <p className="mt-0.5 text-xs text-fg-3">{inspectedStage.insignia}</p>
+              <p
+                className={cn(
+                  "mt-0.5 text-xs",
+                  displayedLevel >= 4 ? "font-medium text-gold-ink/85" : "text-fg-3",
+                )}
+              >
+                {inspectedStage.insignia}
+              </p>
             </div>
 
             {isInspectingOther && (
@@ -191,7 +236,7 @@ export function CompanionCard({
             </div>
             <p className="mt-1.5 text-[11px] text-fg-3">
               {isMaxLevel
-                ? "Minerva has attained Aegis Luminary status."
+                ? `${companion.name} has attained Aegis Luminary status.`
                 : isZeroHistory
                   ? `${xpRemaining.toLocaleString()} XP needed to evolve to Archive Fledgling.`
                   : `${xpRemaining.toLocaleString()} XP remaining to unlock ${nextStage?.insignia ?? "next stage"}.`}

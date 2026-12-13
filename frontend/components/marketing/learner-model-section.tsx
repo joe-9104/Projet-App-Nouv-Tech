@@ -118,9 +118,77 @@ export function LearnerModelSection() {
           </div>
         </Reveal>
 
+        {/* Learning Intelligence Flow Diagram: Student Activity -> Learner Model -> Recommendations */}
+        <div
+          data-gsap-stagger
+          className="mt-10 grid grid-cols-1 items-center gap-3 rounded-xl border border-line bg-canvas px-4 py-4 sm:px-6 md:grid-cols-[1fr_auto_1fr_auto_1fr]"
+        >
+          <div data-gsap-item className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-3">
+              Signal 01
+            </p>
+            <p className="mt-0.5 text-xs font-semibold text-fg">Student Activity</p>
+            <p className="mt-0.5 text-[11px] text-fg-2">Quizzes, checks &amp; PDF study</p>
+          </div>
+
+          <svg
+            viewBox="0 0 44 16"
+            fill="none"
+            aria-hidden="true"
+            className="hidden h-4 w-11 shrink-0 md:block"
+          >
+            <path
+              data-gsap-svg-draw
+              d="M 2 8 L 36 8 M 31 3 L 38 8 L 31 13"
+              stroke="#D9A441"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          <div
+            data-gsap-item
+            className="rounded-lg border border-gold-line bg-gold-tint/65 px-3.5 py-2.5"
+          >
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-gold-ink">
+              Engine 02
+            </p>
+            <p className="mt-0.5 text-xs font-semibold text-fg">4-State Learner Model</p>
+            <p className="mt-0.5 text-[11px] text-fg-2">Mastery × Observation confidence</p>
+          </div>
+
+          <svg
+            viewBox="0 0 44 16"
+            fill="none"
+            aria-hidden="true"
+            className="hidden h-4 w-11 shrink-0 md:block"
+          >
+            <path
+              data-gsap-svg-draw
+              d="M 2 8 L 36 8 M 31 3 L 38 8 L 31 13"
+              stroke="#D9A441"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+
+          <div data-gsap-item className="rounded-lg border border-line bg-surface px-3.5 py-2.5">
+            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-fg-3">
+              Output 03
+            </p>
+            <p className="mt-0.5 text-xs font-semibold text-fg">Personalized Recommendations</p>
+            <p className="mt-0.5 text-[11px] text-fg-2">Targeted drills &amp; study blocks</p>
+          </div>
+        </div>
+
         {/* 4 Epistemic States Architectural Grid */}
-        <Reveal delay={0.06} className="mt-12">
-          <div className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-canvas sm:grid-cols-2 sm:divide-x sm:divide-y lg:grid-cols-4 lg:divide-y-0">
+        <div className="mt-6">
+          <div
+            data-gsap-stagger
+            className="grid grid-cols-1 divide-y divide-line overflow-hidden rounded-xl border border-line bg-canvas sm:grid-cols-2 sm:divide-x sm:divide-y lg:grid-cols-4 lg:divide-y-0"
+          >
             {STATE_ORDER.map((stateKey) => {
               const info = STATE_DETAILS[stateKey];
               const m = MASTERY_META[stateKey];
@@ -128,8 +196,9 @@ export function LearnerModelSection() {
               return (
                 <div
                   key={stateKey}
+                  data-gsap-item
                   className={cn(
-                    "flex flex-col justify-between p-5 sm:p-6",
+                    "flex flex-col justify-between p-5 transition-colors duration-200 hover:bg-canvas/70 sm:p-6",
                     isUnknown ? "bg-gold-tint/35" : "bg-surface",
                   )}
                 >
@@ -152,6 +221,7 @@ export function LearnerModelSection() {
                       ) : (
                         <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2">
                           <div
+                            data-gsap-bar={String(info.sampleWidth ?? 0)}
                             className="h-full rounded-full"
                             style={{ width: `${info.sampleWidth}%`, background: m.color }}
                           />
@@ -169,7 +239,7 @@ export function LearnerModelSection() {
               );
             })}
           </div>
-        </Reveal>
+        </div>
 
         {/* Interactive Orthogonal Calibrator: Mastery vs. Confidence */}
         <Reveal delay={0.12} className="mt-8">

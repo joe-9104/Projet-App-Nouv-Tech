@@ -102,6 +102,9 @@ export function CompanionCharacter({
   const bodyGradId = `athena-body-${uid}`;
   const bellyGradId = `athena-belly-${uid}`;
   const auraGradId = `athena-aura-${uid}`;
+  const goldGradId = `athena-gold-${uid}`;
+  const mantleGradId = `athena-mantle-${uid}`;
+  const luminaryGlowId = `athena-luminary-${uid}`;
 
   return (
     <div
@@ -134,30 +137,139 @@ export function CompanionCharacter({
             <stop offset="0%" stopColor="#F5B91B" stopOpacity="0.34" />
             <stop offset="100%" stopColor="#F5B91B" stopOpacity="0" />
           </radialGradient>
+          <linearGradient id={goldGradId} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FFE17D" />
+            <stop offset="50%" stopColor="#F5B91B" />
+            <stop offset="100%" stopColor="#B88014" />
+          </linearGradient>
+          <linearGradient id={mantleGradId} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#23262E" />
+            <stop offset="100%" stopColor="#111216" />
+          </linearGradient>
+          <radialGradient id={luminaryGlowId} cx="50%" cy="46%" r="54%">
+            <stop offset="0%" stopColor="#FFE484" stopOpacity="0.48" />
+            <stop offset="55%" stopColor="#F5B91B" stopOpacity="0.16" />
+            <stop offset="100%" stopColor="#F5B91B" stopOpacity="0" />
+          </radialGradient>
         </defs>
 
         {/* Ground soft shadow */}
-        <ellipse cx="80" cy="145" rx="34" ry="6" fill="#111214" opacity="0.11" />
+        <ellipse
+          cx="80"
+          cy="145"
+          rx={stage >= 5 ? "40" : "34"}
+          ry="6"
+          fill={stage >= 5 ? "#B88014" : "#111214"}
+          opacity={stage >= 5 ? "0.22" : "0.11"}
+        />
 
-        {/* Level 5 or Level Up golden aura */}
-        {(stage >= 5 || emotion === "level_up") && (
-          <motion.g
-            style={{ transformOrigin: "80px 82px" }}
-            animate={canAnimate ? { rotate: 360 } : undefined}
-            transition={{ duration: 48, repeat: Infinity, ease: "linear" }}
-          >
-            <circle cx="80" cy="82" r="68" fill={`url(#${auraGradId})`} />
+        {/* Stage 4 Gilded Savant warm scholarly halo */}
+        {stage === 4 && emotion !== "level_up" && (
+          <g>
+            <circle cx="80" cy="80" r="62" fill={`url(#${auraGradId})`} opacity="0.7" />
             <circle
               cx="80"
-              cy="82"
-              r="64"
+              cy="80"
+              r="58"
               fill="none"
-              stroke="#D9A441"
-              strokeWidth="1.25"
-              strokeDasharray="4 6"
-              opacity="0.85"
+              stroke={`url(#${goldGradId})`}
+              strokeWidth="1.15"
+              strokeDasharray="6 6"
+              opacity="0.65"
             />
-          </motion.g>
+          </g>
+        )}
+
+        {/* Stage 5 Aegis Luminary or Level-Up — Dual Counter-Rotating Celestial Astrolabe */}
+        {(stage >= 5 || emotion === "level_up") && (
+          <g>
+            {/* Soft golden celestial radiance */}
+            <motion.circle
+              cx="80"
+              cy="80"
+              r="75"
+              fill={`url(#${luminaryGlowId})`}
+              animate={canAnimate ? { scale: [0.96, 1.04, 0.96], opacity: [0.8, 1, 0.8] } : undefined}
+              transition={{ duration: 4.5, repeat: Infinity, ease: "easeInOut" }}
+              style={{ transformOrigin: "80px 80px" }}
+            />
+
+            {/* Subtle 8-point celestial sunburst rays behind head */}
+            <g stroke="#F5B91B" strokeOpacity="0.28" strokeWidth="1" strokeLinecap="round">
+              <line x1="80" y1="6" x2="80" y2="20" />
+              <line x1="80" y1="140" x2="80" y2="152" />
+              <line x1="6" y1="80" x2="20" y2="80" />
+              <line x1="140" y1="80" x2="154" y2="80" />
+              <line x1="28" y1="28" x2="37" y2="37" />
+              <line x1="132" y1="28" x2="123" y2="37" />
+              <line x1="28" y1="132" x2="37" y2="123" />
+              <line x1="132" y1="132" x2="123" y2="123" />
+            </g>
+
+            {/* Outer Astrolabe Ring (Clockwise) */}
+            <motion.g
+              style={{ transformOrigin: "80px 80px" }}
+              animate={canAnimate ? { rotate: 360 } : undefined}
+              transition={{ duration: 46, repeat: Infinity, ease: "linear" }}
+            >
+              <circle
+                cx="80"
+                cy="80"
+                r="71"
+                fill="none"
+                stroke={`url(#${goldGradId})`}
+                strokeWidth="1.4"
+                strokeDasharray="10 5 2 5"
+                opacity="0.92"
+              />
+              {/* 4 Cardinal Orbital Star Nodes */}
+              <circle cx="80" cy="9" r="3.4" fill="#FFE17D" stroke="#B88014" strokeWidth="1" />
+              <circle cx="151" cy="80" r="2.6" fill="#F5B91B" />
+              <circle cx="80" cy="151" r="2.6" fill="#F5B91B" />
+              <circle cx="9" cy="80" r="2.6" fill="#F5B91B" />
+            </motion.g>
+
+            {/* Inner Geometric Meridian Ring (Counter-Clockwise) */}
+            <motion.g
+              style={{ transformOrigin: "80px 80px" }}
+              animate={canAnimate ? { rotate: -360 } : undefined}
+              transition={{ duration: 32, repeat: Infinity, ease: "linear" }}
+            >
+              <circle
+                cx="80"
+                cy="80"
+                r="61"
+                fill="none"
+                stroke="#D9A441"
+                strokeWidth="1.05"
+                strokeDasharray="3 5"
+                opacity="0.78"
+              />
+              <polygon points="123,37 126,40 123,43 120,40" fill="#FFE17D" />
+              <polygon points="37,120 40,123 37,126 34,123" fill="#FFE17D" />
+            </motion.g>
+
+            {/* Shimmering floating Luminary starlight motes */}
+            {[
+              { x: 24, y: 42, delay: 0 },
+              { x: 136, y: 38, delay: 0.7 },
+              { x: 20, y: 112, delay: 1.4 },
+              { x: 140, y: 110, delay: 2.1 },
+            ].map((star, idx) => (
+              <motion.path
+                key={idx}
+                d={`M${star.x} ${star.y - 4.5} L${star.x + 1.3} ${star.y - 1.3} L${star.x + 4.5} ${star.y} L${star.x + 1.3} ${star.y + 1.3} L${star.x} ${star.y + 4.5} L${star.x - 1.3} ${star.y + 1.3} L${star.x - 4.5} ${star.y} L${star.x - 1.3} ${star.y - 1.3} Z`}
+                fill="#FFE17D"
+                animate={
+                  canAnimate
+                    ? { opacity: [0.3, 1, 0.3], scale: [0.8, 1.25, 0.8] }
+                    : { opacity: 0.85 }
+                }
+                transition={{ duration: 2.6, delay: star.delay, repeat: Infinity, ease: "easeInOut" }}
+                style={{ transformOrigin: `${star.x}px ${star.y}px` }}
+              />
+            ))}
+          </g>
         )}
 
         {/* Celebration & Level-Up four-point sparkles */}
@@ -264,6 +376,42 @@ export function CompanionCharacter({
             <path d="M83 116 Q88 120 93 116" />
           </g>
 
+          {/* Stage 4+ Gilded Savant & Aegis Luminary — Royal Scholar Mantle & Gold Clasp */}
+          {stage >= 4 && (
+            <g>
+              {/* Draped obsidian academic shoulder mantle */}
+              <path
+                d="M44 79 C55 91 68 96 80 96 C92 96 105 91 116 79 C119 88 117 98 111 104 C101 98 91 96 80 96 C69 96 59 98 49 104 C43 98 41 88 44 79 Z"
+                fill={`url(#${mantleGradId})`}
+                stroke={`url(#${goldGradId})`}
+                strokeWidth={stage >= 5 ? "1.9" : "1.5"}
+                strokeLinejoin="round"
+              />
+              {/* Inner golden embroidery trim */}
+              <path
+                d="M49 86 C60 94 70 98 80 98 C90 98 100 94 111 86"
+                fill="none"
+                stroke="#FFE17D"
+                strokeWidth="0.9"
+                strokeDasharray="2.5 2.5"
+                opacity="0.85"
+              />
+              {/* Central Athenia Gold Brooch Clasp */}
+              <circle
+                cx="80"
+                cy="95.5"
+                r={stage >= 5 ? "5.2" : "4.4"}
+                fill="#111214"
+                stroke={`url(#${goldGradId})`}
+                strokeWidth="1.6"
+              />
+              <polygon
+                points="80,92 83,95.5 80,99 77,95.5"
+                fill={stage >= 5 ? "#FFE17D" : "#F5B91B"}
+              />
+            </g>
+          )}
+
           {/* Head & Expressive Face Group */}
           <motion.g
             style={{ transformOrigin: "80px 64px" }}
@@ -282,12 +430,61 @@ export function CompanionCharacter({
             {/* Signature Athenia Gold Forehead Dot */}
             <circle cx="80" cy="40.5" r={stage >= 4 ? "3.2" : "2.5"} fill="#F5B91B" />
 
-            {/* Level 4+ Golden Laurel Crest */}
+            {/* Stage 4+ Sculpted Golden Laurel Crown & Stage 5 Luminary Diadem Crest */}
             {stage >= 4 && (
-              <g fill="none" strokeLinecap="round">
-                <path d="M56 35 C63 28 71 26 77 26" stroke="#D9A441" strokeWidth="1.8" />
-                <path d="M104 35 C97 28 89 26 83 26" stroke="#D9A441" strokeWidth="1.8" />
-                <polygon points="80,20 84,25 80,30 76,25" fill="#F5B91B" />
+              <g>
+                {/* Symmetrical Golden Laurel Branches */}
+                <path
+                  d="M50 38 C58 29 68 25 77 25"
+                  fill="none"
+                  stroke={`url(#${goldGradId})`}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M110 38 C102 29 92 25 83 25"
+                  fill="none"
+                  stroke={`url(#${goldGradId})`}
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+                {/* Left Laurel Leaves */}
+                <ellipse cx="56" cy="31" rx="4.2" ry="2" transform="rotate(-32 56 31)" fill={`url(#${goldGradId})`} />
+                <ellipse cx="64" cy="26.5" rx="4.2" ry="2" transform="rotate(-18 64 26.5)" fill={`url(#${goldGradId})`} />
+                <ellipse cx="72" cy="24.5" rx="3.8" ry="1.8" transform="rotate(-8 72 24.5)" fill="#FFE17D" />
+                {/* Right Laurel Leaves */}
+                <ellipse cx="104" cy="31" rx="4.2" ry="2" transform="rotate(32 104 31)" fill={`url(#${goldGradId})`} />
+                <ellipse cx="96" cy="26.5" rx="4.2" ry="2" transform="rotate(18 96 26.5)" fill={`url(#${goldGradId})`} />
+                <ellipse cx="88" cy="24.5" rx="3.8" ry="1.8" transform="rotate(8 88 24.5)" fill="#FFE17D" />
+
+                {/* Stage 5 Aegis Luminary Radiant Crown Arch */}
+                {stage >= 5 && (
+                  <g>
+                    <path
+                      d="M66 23 L72 13 L80 19 L88 13 L94 23"
+                      fill="none"
+                      stroke={`url(#${goldGradId})`}
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    <circle cx="72" cy="12.5" r="2" fill="#FFE17D" />
+                    <circle cx="88" cy="12.5" r="2" fill="#FFE17D" />
+                  </g>
+                )}
+
+                {/* Central Faceted Star-Diamond Crest */}
+                <polygon
+                  points={stage >= 5 ? "80,10 85.5,19 80,27 74.5,19" : "80,16 84.5,23 80,30 75.5,23"}
+                  fill={`url(#${goldGradId})`}
+                  stroke="#FFF7D6"
+                  strokeWidth="0.9"
+                />
+                <polygon
+                  points={stage >= 5 ? "80,13 83,19 80,24 77,19" : "80,18.5 82.2,23 80,27 77.8,23"}
+                  fill="#FFF7D6"
+                  opacity="0.7"
+                />
               </g>
             )}
 
@@ -434,12 +631,22 @@ export function CompanionCharacter({
             <polygon points="80,76 86,77 80,82" fill="#D98218" />
           </motion.g>
 
-          {/* Level 2+ Small Scholarly Book Accent */}
+          {/* Level 2+ Small Scholarly Book Accent (Gilded & Luminous on Lv. 4-5) */}
           {stage >= 2 && (
             <g transform="translate(99 118)">
-              <rect x="0" y="0" width="22" height="15" rx="3" fill="#111214" stroke="#D9A441" strokeWidth="1.2" />
-              <line x1="5" y1="5" x2="17" y2="5" stroke="#F5B91B" strokeWidth="1.2" strokeLinecap="round" />
-              <line x1="5" y1="9" x2="14" y2="9" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="1.1" strokeLinecap="round" />
+              <rect
+                x="0"
+                y="0"
+                width="22"
+                height="15"
+                rx="3"
+                fill="#111214"
+                stroke={stage >= 4 ? `url(#${goldGradId})` : "#D9A441"}
+                strokeWidth={stage >= 5 ? "1.8" : "1.2"}
+              />
+              <line x1="5" y1="5" x2="17" y2="5" stroke="#FFE17D" strokeWidth="1.3" strokeLinecap="round" />
+              <line x1="5" y1="9" x2="14" y2="9" stroke="#FFFFFF" strokeOpacity="0.68" strokeWidth="1.1" strokeLinecap="round" />
+              {stage >= 5 && <circle cx="18.5" cy="11.5" r="1.6" fill="#F5B91B" />}
             </g>
           )}
         </motion.g>

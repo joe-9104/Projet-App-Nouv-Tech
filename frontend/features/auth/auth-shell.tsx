@@ -13,12 +13,14 @@ export function AuthShell({
   title,
   subtitle,
   footer,
+  headerVisual,
   visualVariant = "login",
 }: {
   children: ReactNode;
   title: string;
   subtitle?: ReactNode;
   footer?: ReactNode;
+  headerVisual?: ReactNode;
   visualVariant?: "login" | "register";
 }) {
   return (
@@ -46,18 +48,33 @@ export function AuthShell({
         >
           <AuthKnowledgeVisual variant={visualVariant} />
 
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/[0.08] px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-gold">
+          <motion.div
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.34, delay: 0.14, ease: EASE }}
+            className="mb-5 inline-flex items-center gap-2 rounded-full border border-gold/25 bg-gold/[0.08] px-3.5 py-1 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-gold"
+          >
             <span className="size-1.5 rounded-full bg-gold" aria-hidden="true" />
             Source: your course · Page 12
-          </div>
+          </motion.div>
 
-          <blockquote className="text-balance text-[34px] font-semibold leading-[1.15] tracking-[-0.03em] text-white xl:text-[40px]">
+          <motion.blockquote
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.42, delay: 0.22, ease: EASE }}
+            className="text-balance text-[34px] font-semibold leading-[1.15] tracking-[-0.03em] text-white xl:text-[40px]"
+          >
             Every answer, traced back to <span className="text-gold">the page</span> it came from.
-          </blockquote>
+          </motion.blockquote>
 
-          <p className="mt-5 max-w-[460px] text-[16px] leading-[1.65] text-white/70 xl:text-[17px]">
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.42, delay: 0.3, ease: EASE }}
+            className="mt-5 max-w-[460px] text-[16px] leading-[1.65] text-white/70 xl:text-[17px]"
+          >
             Athenia turns your lecture PDFs into a calm academic workspace that cites its sources and learns where you need to focus next.
-          </p>
+          </motion.p>
         </motion.div>
 
         <p className="relative text-xs text-white/40">© {new Date().getFullYear()} Athenia</p>
@@ -77,10 +94,13 @@ export function AuthShell({
         </motion.div>
 
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-2">
+          {headerVisual && <div className="mb-5">{headerVisual}</div>}
+
           <motion.div
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.28, delay: 0.04, ease: EASE }}
+            className={headerVisual ? "text-center sm:text-left" : undefined}
           >
             <h1 className="text-[28px] font-semibold leading-9 tracking-[-0.03em] text-fg">{title}</h1>
             {subtitle && <p className="mt-2 text-sm leading-6 text-fg-2">{subtitle}</p>}

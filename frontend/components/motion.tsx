@@ -5,7 +5,7 @@ import { motion, type HTMLMotionProps } from "motion/react";
 
 const EASE = [0.25, 1, 0.5, 1] as const;
 
-/** Fade-up on scroll into view (once). */
+/** Fade-up on scroll into view (once). Reduced motion is handled globally via MotionConfig. */
 export function Reveal({
   children,
   delay = 0,

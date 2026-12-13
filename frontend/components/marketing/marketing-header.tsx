@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Menu, X } from "lucide-react";
+import { motion } from "motion/react";
 import { Wordmark } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from "@/components/ui/dialog";
@@ -15,16 +16,39 @@ const NAV_LINKS = [
   { href: "#platform", id: "platform", label: "Preview" },
 ] as const;
 
+const EASE = [0.22, 1, 0.36, 1] as const;
+
 export function MarketingHeader() {
   const [scrolled, setScrolled] = useState(false);
+  const [scrollProgress, setScrollProgress] = useState(0);
   const [activeId, setActiveId] = useState<string>("");
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10);
-    onScroll();
+    let rafId = 0;
+    const update = () => {
+      rafId = 0;
+      const y = window.scrollY;
+      setScrolled(y > 10);
+      const maxScroll = Math.max(
+        1,
+        document.documentElement.scrollHeight - window.innerHeight,
+      );
+      setScrollProgress(Math.max(0, Math.min(1, y / maxScroll)));
+    };
+    const onScroll = () => {
+      if (!rafId) {
+        rafId = window.requestAnimationFrame(update);
+      }
+    };
+    update();
     window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
+    window.addEventListener("resize", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onScroll);
+      if (rafId) window.cancelAnimationFrame(rafId);
+    };
   }, []);
 
   useEffect(() => {
@@ -50,10 +74,15 @@ export function MarketingHeader() {
   }, []);
 
   return (
-    <header
+    <motion.header
+      initial={{ opacity: 0, y: -8 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.36, ease: EASE }}
       className={cn(
-        "sticky top-0 z-40 w-full bg-canvas/85 backdrop-blur-md transition-[border-color,box-shadow] duration-200",
-        scrolled ? "border-b border-line shadow-xs" : "border-b border-transparent",
+        "sticky top-0 z-40 w-full backdrop-blur-md transition-[background-color,border-color,box-shadow] duration-250",
+        scrolled
+          ? "border-b border-line bg-canvas/92 shadow-xs"
+          : "border-b border-transparent bg-canvas/80",
       )}
     >
       <div className="mx-auto flex h-16 w-full max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-8">
@@ -74,12 +103,26 @@ export function MarketingHeader() {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "relative inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors",
+                    "group relative inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors duration-200",
                     active ? "text-fg" : "text-fg-2 hover:bg-surface-2/70 hover:text-fg",
                   )}
                 >
-                  {active && <span aria-hidden className="size-1.5 rounded-full bg-gold" />}
-                  {item.label}
+                  {active && (
+                    <motion.span
+                      layoutId="marketing-nav-dot"
+                      aria-hidden
+                      transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                      className="size-1.5 rounded-full bg-gold"
+                    />
+                  )}
+                  <span>{item.label}</span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "pointer-events-none absolute inset-x-3 bottom-1 h-[1.5px] origin-left rounded-full bg-gold/80 transition-transform duration-200",
+                      active ? "scale-x-100" : "scale-x-0 group-hover:scale-x-100",
+                    )}
+                  />
                 </a>
               );
             })}
@@ -87,13 +130,26 @@ export function MarketingHeader() {
         </div>
 
         <div className="hidden items-center gap-2.5 md:flex">
-          <Button variant="ghost" size="md" asChild className="text-[13px]">
+          <Button
+            variant="ghost"
+            size="md"
+            asChild
+            className="text-[13px] transition-colors duration-200"
+          >
             <Link href="/login">Sign in</Link>
           </Button>
-          <Button variant="gold" size="md" asChild className="text-[13px] font-semibold">
+          <Button
+            variant="gold"
+            size="md"
+            asChild
+            className="group text-[13px] font-semibold transition-[transform,box-shadow,background-color] duration-200 hover:-translate-y-[0.5px] hover:shadow-[0_6px_16px_-6px_rgb(245_185_27/0.5)] active:translate-y-0"
+          >
             <Link href="/register">
               Start learning
-              <ArrowRight className="size-3.5" aria-hidden />
+              <ArrowRight
+                className="size-3.5 transition-transform duration-200 group-hover:translate-x-0.5"
+                aria-hidden
+              />
             </Link>
           </Button>
         </div>
@@ -185,6 +241,16 @@ export function MarketingHeader() {
           </Dialog>
         </div>
       </div>
-    </header>
+
+      {/* Subtle golden reading progress bar along header edge */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-[1.5px] origin-left bg-gradient-to-r from-gold/55 via-gold to-gold-ink/70 transition-opacity duration-200 motion-reduce:hidden"
+        style={{
+          transform: `scaleX(${scrollProgress})`,
+          opacity: scrolled ? 1 : 0,
+        }}
+      />
+    </motion.header>
   );
 }

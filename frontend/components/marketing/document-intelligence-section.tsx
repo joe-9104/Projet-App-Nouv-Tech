@@ -8,6 +8,7 @@ import {
   Image as ImageIcon,
   Sigma,
 } from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { DocumentStatusBadge, ProcessingRail } from "@/components/documents/document-status";
 import { Reveal } from "@/components/motion";
 import { Badge } from "@/components/ui/badge";
@@ -174,27 +175,41 @@ export function DocumentIntelligenceSection() {
               </div>
 
               {/* Stage Detail Readout */}
-              <div className="mt-4 rounded-lg border border-line bg-surface p-4">
-                <h3 className="text-sm font-semibold text-fg">{current.headline}</h3>
-                <p className="mt-1 text-[13px] leading-5 text-fg-2">{current.detail}</p>
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-line-subtle pt-2.5 font-mono text-[11px]">
-                  <span className="text-fg-3">Stage telemetry</span>
-                  <span className="truncate font-medium text-fg">{current.outputSpec}</span>
-                </div>
+              <div className="mt-4 overflow-hidden rounded-lg border border-line bg-surface p-4">
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={current.status}
+                    initial={{ opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -4 }}
+                    transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <h3 className="text-sm font-semibold text-fg">{current.headline}</h3>
+                    <p className="mt-1 text-[13px] leading-5 text-fg-2">{current.detail}</p>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-line-subtle pt-2.5 font-mono text-[11px]">
+                      <span className="text-fg-3">Stage telemetry</span>
+                      <span className="truncate font-medium text-fg">{current.outputSpec}</span>
+                    </div>
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </div>
 
             {/* 4 Ruled Capability Rows */}
-            <div className="divide-y divide-line rounded-xl border border-line bg-surface">
+            <div
+              data-gsap-stagger
+              className="divide-y divide-line rounded-xl border border-line bg-surface"
+            >
               {CAPABILITY_SPECS.map((cap) => {
                 const Icon = cap.icon;
                 return (
                   <div
                     key={cap.key}
-                    className="flex items-start justify-between gap-4 p-4 sm:px-5"
+                    data-gsap-item
+                    className="group flex items-start justify-between gap-4 p-4 transition-colors duration-200 hover:bg-canvas/50 sm:px-5"
                   >
                     <div className="flex min-w-0 items-start gap-3.5">
-                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-fg">
+                      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-canvas text-fg transition-colors duration-200 group-hover:border-gold-line group-hover:bg-gold-tint/50">
                         <Icon className="size-4" aria-hidden />
                       </div>
                       <div className="min-w-0">
@@ -227,9 +242,9 @@ export function DocumentIntelligenceSection() {
                 <Badge tone="success">Indexed · Verifiable</Badge>
               </div>
 
-              <div className="space-y-4 p-4 sm:p-6">
+              <div data-gsap-stagger className="space-y-4 p-4 sm:p-6">
                 {/* 1. Section Hierarchy Tree */}
-                <div className="rounded-lg border border-line bg-surface p-3.5">
+                <div data-gsap-item className="rounded-lg border border-line bg-surface p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="eyebrow text-[10px]">Section Hierarchy</span>
                     <span className="font-mono text-[10px] text-fg-3">depth: 3</span>
@@ -245,7 +260,7 @@ export function DocumentIntelligenceSection() {
                 </div>
 
                 {/* 2. Extracted Symbolic Equation Node */}
-                <div className="rounded-lg border border-line bg-surface p-3.5">
+                <div data-gsap-item className="rounded-lg border border-line bg-surface p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="eyebrow text-[10px]">Extracted Equation Node</span>
                     <span className="font-mono text-[10px] text-gold-ink">type: display_math</span>
@@ -260,13 +275,13 @@ export function DocumentIntelligenceSection() {
                   </div>
                 </div>
 
-                {/* 3. Figure–Passage Bidirectional Link */}
-                <div className="rounded-lg border border-line bg-surface p-3.5">
+                {/* 3. Figure–Passage Bidirectional Link with Grounded Golden Connector */}
+                <div data-gsap-item className="rounded-lg border border-line bg-surface p-3.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="eyebrow text-[10px]">Figure–Passage Association</span>
                     <span className="font-mono text-[10px] text-fg-3">cross-page anchor</span>
                   </div>
-                  <div className="mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <div className="relative mt-2.5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                     <div className="rounded border border-line-subtle bg-canvas p-2.5">
                       <p className="font-mono text-[10px] font-semibold text-fg">Passage · Page 8</p>
                       <p className="mt-1 text-xs leading-4 text-fg-2">
@@ -282,10 +297,29 @@ export function DocumentIntelligenceSection() {
                       </p>
                     </div>
                   </div>
+                  {/* Progressive Golden Provenance Connector Line */}
+                  <svg
+                    viewBox="0 0 360 18"
+                    fill="none"
+                    aria-hidden="true"
+                    className="mt-2.5 h-4 w-full overflow-visible"
+                  >
+                    <line x1="12" y1="9" x2="348" y2="9" stroke="#E5E4DF" strokeWidth="1" strokeDasharray="3 4" />
+                    <path
+                      data-gsap-svg-draw
+                      d="M 12 9 L 348 9"
+                      stroke="#D9A441"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                    />
+                    <circle cx="12" cy="9" r="3" fill="#F5B91B" />
+                    <circle cx="180" cy="9" r="3.5" fill="#111214" stroke="#F5B91B" strokeWidth="1.4" />
+                    <circle cx="348" cy="9" r="3" fill="#F5B91B" />
+                  </svg>
                 </div>
 
                 {/* 4. Exact Provenance Footer */}
-                <div className="overflow-x-auto rounded-lg bg-ink px-4 py-3 font-mono text-[11px] text-side-text">
+                <div data-gsap-item className="overflow-x-auto rounded-lg bg-ink px-4 py-3 font-mono text-[11px] text-side-text">
                   <div className="flex items-center justify-between gap-4 whitespace-nowrap">
                     <span className="text-side-muted">provenance</span>
                     <span>

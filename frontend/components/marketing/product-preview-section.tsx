@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { motion } from "motion/react";
 import { Reveal } from "@/components/motion";
 import { TabList, Tabs, TabsContent } from "@/components/ui/tabs";
 import {
@@ -55,7 +56,13 @@ export function ProductPreviewSection() {
               </span>
             </div>
 
-            <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface shadow-lg">
+            <motion.div
+              key={tab}
+              initial={{ opacity: 0.72, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="mt-4 overflow-hidden rounded-xl border border-line bg-surface shadow-lg"
+            >
               <TabsContent value="workspace" className="outline-none">
                 <WorkspacePreviewTab />
               </TabsContent>
@@ -68,7 +75,7 @@ export function ProductPreviewSection() {
               <TabsContent value="plan" className="outline-none">
                 <StudyPlanPreviewTab />
               </TabsContent>
-            </div>
+            </motion.div>
           </Tabs>
         </Reveal>
       </div>
